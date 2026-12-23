@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Circle,
+  CircleDot,
   Flag,
   ListChecks,
   Pencil,
@@ -13,7 +14,10 @@ import {
 import { cn } from "../../../../lib/utils";
 import { useTaskMutations, useTasks } from "../api/useProject";
 import { Avatar, ConfirmDialog } from "../components/Bits";
+import type { TaskStatus } from "../interface/ProjectType";
 import { PRIORITY_META, STATUS_META, TONE_TEXT, dueInfo } from "../utils/projectTheme";
+
+const STATUSES: TaskStatus[] = ["not-started", "in-progress", "completed"];
 
 interface Props {
   open: boolean;
@@ -179,6 +183,31 @@ export const TaskDrawer = ({ open, onClose, projectId, taskId, writable, onEdit 
                   <span className={cn("font-medium", TONE_TEXT[due.tone])}>{due.label}</span>
                 ) : (
                   <span className="text-neutral-400">No due date</span>
+                )}
+              </Row>
+              <Row icon={<CircleDot className="w-3.5 h-3.5" />} label="Status">
+                {writable ? (
+                  <div role="group" aria-label="Task status" className="inline-flex rounded-lg bg-neutral-100 dark:bg-white/5 p-0.5">
+                    {STATUSES.map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        aria-pressed={task.status === st}
+                        disabled={m.update.isPending}
+                        onClick={() => task.status !== st && m.update.mutate({ taskId: task._id, patch: { status: st } })}
+                        className={cn(
+                          "h-7 px-2.5 rounded-md text-xs font-semibold transition cursor-pointer disabled:cursor-wait",
+                          task.status === st
+                            ? cn("shadow-sm", STATUS_META[st].chip)
+                            : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
+                        )}
+                      >
+                        {STATUS_META[st].label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-sm">{STATUS_META[task.status].label}</span>
                 )}
               </Row>
               <Row icon={<Flag className="w-3.5 h-3.5" />} label="Priority">

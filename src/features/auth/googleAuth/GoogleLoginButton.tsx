@@ -51,12 +51,11 @@ const GoogleAuthButton = () => {
   return (
     <button
       onClick={() => handleGoogleLogin()}
-      className="w-full flex items-center justify-center gap-3 py-3 rounded-xl font-medium bg-[#3d414d9c] hover:bg-[#3d414dff] cursor-pointer transition-all duration-200"
+      type="button"
+      className="flex w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] py-3 text-sm font-medium text-white transition-colors hover:bg-white/[0.08]"
     >
       <FcGoogle className="text-[18px]" />
-      <span className="text-gray-100 font-semibold tracking-wide">
-        Continue with Google
-      </span>
+      Continue with Google
     </button>
   );
 };

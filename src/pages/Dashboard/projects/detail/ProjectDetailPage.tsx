@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   ArrowLeft,
@@ -16,32 +22,70 @@ import {
   UserPlus,
 } from "lucide-react";
 import { cn } from "../../../../lib/utils";
-import { EmptyBlock, GhostButton, PrimaryButton } from "../../Library/components/LibraryBits";
+import {
+  EmptyBlock,
+  GhostButton,
+  PrimaryButton,
+} from "../../Library/components/LibraryBits";
 import {
   useFiles,
   useProject,
   useProjectMutations,
   useTasks,
 } from "../api/useProject";
-import { Avatar, ConfirmDialog, ProgressBar, ProjectIcon, StatusChip } from "../components/Bits";
+import {
+  Avatar,
+  ConfirmDialog,
+  ProgressBar,
+  ProjectIcon,
+  StatusChip,
+} from "../components/Bits";
 import { ProjectFormModal } from "../components/ProjectFormModal";
 import type { TaskStats, TaskStatus } from "../interface/ProjectType";
-import { COLOR_STYLES, TONE_TEXT, dueInfo, fmtDate } from "../utils/projectTheme";
+import {
+  COLOR_STYLES,
+  TONE_TEXT,
+  dueInfo,
+  fmtDate,
+} from "../utils/projectTheme";
 import { ActivityTab, DiscussionTab, FilesTab } from "./EngageTabs";
 import { InviteModal, PeoplePanel } from "./PeoplePanel";
 import { TeamTable } from "./TeamTable";
 import { TaskBoard } from "./TaskBoard";
 import { TaskModal } from "./TaskModal";
-import { TaskDrawer } from "./TaskDrawer";
+import { ProjectCalendar } from "../components/Projectcalendar";
+import { TaskDrawer } from "./Taskdrawer";
 
-type Tab = "tasks" | "team" | "overview" | "files" | "discussion" | "activity";
 
-const statsFrom = (tasks: { status: TaskStatus; dueDate: string | null }[]): TaskStats => {
+type Tab =
+  | "tasks"
+  | "calendar"
+  | "team"
+  | "overview"
+  | "files"
+  | "discussion"
+  | "activity";
+const TAB_KEYS: Tab[] = [
+  "tasks",
+  "calendar",
+  "team",
+  "overview",
+  "files",
+  "discussion",
+  "activity",
+];
+
+const statsFrom = (
+  tasks: { status: TaskStatus; dueDate: string | null }[],
+): TaskStats => {
   const total = tasks.length;
   const completed = tasks.filter((t) => t.status === "completed").length;
   const inProgress = tasks.filter((t) => t.status === "in-progress").length;
   const overdue = tasks.filter(
-    (t) => t.status !== "completed" && t.dueDate && new Date(t.dueDate).getTime() < Date.now(),
+    (t) =>
+      t.status !== "completed" &&
+      t.dueDate &&
+      new Date(t.dueDate).getTime() < Date.now(),
   ).length;
   return {
     total,
@@ -61,8 +105,34 @@ const ProjectDetailPage = () => {
   const { data: files } = useFiles(projectId);
   const { archive, restore, duplicate, remove } = useProjectMutations();
 
-  const [tab, setTab] = useState<Tab>("tasks");
-  const [taskModal, setTaskModal] = useState<{ open: boolean; taskId: string | null; status: TaskStatus }>({
+  // The active tab lives in the URL (?tab=team) so Back and shared links work
+  const [sp, setSp] = useSearchParams();
+  const tabParam = sp.get("tab") as Tab | null;
+  const tab: Tab = tabParam && TAB_KEYS.includes(tabParam) ? tabParam : "tasks";
+  const setTab = (t: Tab) => {
+    const next = new URLSearchParams(sp);
+    if (t === "tasks") next.delete("tab");
+    else next.set("tab", t);
+    setSp(next);
+  };
+
+  // Keep this project fresh for teammates: refetch its data every 30s while the page is visible
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!projectId) return;
+    const id = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      qc.invalidateQueries({
+        predicate: (q) => JSON.stringify(q.queryKey).includes(projectId),
+      });
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [qc, projectId]);
+  const [taskModal, setTaskModal] = useState<{
+    open: boolean;
+    taskId: string | null;
+    status: TaskStatus;
+  }>({
     open: false,
     taskId: null,
     status: "not-started",
@@ -86,7 +156,8 @@ const ProjectDetailPage = () => {
   const project = data?.project;
   // Progress follows the task list the moment you change a task.
   const stats = useMemo(
-    () => (tasks && project ? statsFrom(tasks) : (project?.stats ?? statsFrom([]))),
+    () =>
+      tasks && project ? statsFrom(tasks) : (project?.stats ?? statsFrom([])),
     [tasks, project],
   );
 
@@ -132,10 +203,12 @@ const ProjectDetailPage = () => {
     setDrawerTaskId(null);
     setTaskModal({ open: true, taskId: id, status: "not-started" });
   };
-  const addTask = (s: TaskStatus = "not-started") => setTaskModal({ open: true, taskId: null, status: s });
+  const addTask = (s: TaskStatus = "not-started") =>
+    setTaskModal({ open: true, taskId: null, status: s });
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "tasks", label: `Tasks (${stats.completed}/${stats.total})` },
+    { key: "calendar", label: "Calendar" },
     { key: "team", label: `Team (${project.members.length})` },
     { key: "overview", label: "Overview" },
     { key: "files", label: `Files${files ? ` (${files.length})` : ""}` },
@@ -151,14 +224,22 @@ const ProjectDetailPage = () => {
       {/* Breadcrumb + actions */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-500 min-w-0">
-            <Link to="/dashboard/projects" className="hover:text-violet-600 dark:hover:text-violet-300 shrink-0">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-1.5 text-sm text-neutral-500 min-w-0"
+          >
+            <Link
+              to="/dashboard/projects"
+              className="hover:text-violet-600 dark:hover:text-violet-300 shrink-0"
+            >
               Projects
             </Link>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" />
             <span className="shrink-0">{project.category}</span>
             <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-semibold text-neutral-900 dark:text-white truncate">{project.title}</span>
+            <span className="font-semibold text-neutral-900 dark:text-white truncate">
+              {project.title}
+            </span>
           </nav>
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip status={status} />
@@ -172,7 +253,11 @@ const ProjectDetailPage = () => {
               {project.deadline ? due.label : "No deadline"}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
-              {project.visibility === "team" ? <Globe2 className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+              {project.visibility === "team" ? (
+                <Globe2 className="w-3.5 h-3.5" />
+              ) : (
+                <Lock className="w-3.5 h-3.5" />
+              )}
               {project.visibility === "team" ? "Team project" : "Private"}
             </span>
             {project.archived && (
@@ -190,7 +275,10 @@ const ProjectDetailPage = () => {
             </GhostButton>
           )}
           {writable && (
-            <PrimaryButton onClick={() => addTask()} className="shadow-lg shadow-violet-500/20">
+            <PrimaryButton
+              onClick={() => addTask()}
+              className="shadow-lg shadow-violet-500/20"
+            >
               <Plus className="w-4 h-4" /> Add task
             </PrimaryButton>
           )}
@@ -210,7 +298,14 @@ const ProjectDetailPage = () => {
                 className="absolute right-0 mt-2 w-52 z-30 rounded-xl py-1.5 bg-white dark:bg-[#1a1a1a] border border-neutral-200 dark:border-neutral-800 shadow-xl"
               >
                 {isOwner && writable && (
-                  <button role="menuitem" className={menuItem} onClick={() => { setMenu(false); setEditing(true); }}>
+                  <button
+                    role="menuitem"
+                    className={menuItem}
+                    onClick={() => {
+                      setMenu(false);
+                      setEditing(true);
+                    }}
+                  >
                     <Pencil className="w-4 h-4" /> Edit project
                   </button>
                 )}
@@ -220,7 +315,10 @@ const ProjectDetailPage = () => {
                     className={menuItem}
                     onClick={() => {
                       setMenu(false);
-                      duplicate.mutate(projectId, { onSuccess: (r) => navigate(`/dashboard/projects/${r.project._id}`) });
+                      duplicate.mutate(projectId, {
+                        onSuccess: (r) =>
+                          navigate(`/dashboard/projects/${r.project._id}`),
+                      });
                     }}
                   >
                     <Copy className="w-4 h-4" /> Duplicate
@@ -228,11 +326,25 @@ const ProjectDetailPage = () => {
                 )}
                 {isOwner &&
                   (project.archived ? (
-                    <button role="menuitem" className={menuItem} onClick={() => { setMenu(false); restore.mutate(projectId); }}>
+                    <button
+                      role="menuitem"
+                      className={menuItem}
+                      onClick={() => {
+                        setMenu(false);
+                        restore.mutate(projectId);
+                      }}
+                    >
                       <RotateCcw className="w-4 h-4" /> Restore
                     </button>
                   ) : (
-                    <button role="menuitem" className={menuItem} onClick={() => { setMenu(false); archive.mutate(projectId); }}>
+                    <button
+                      role="menuitem"
+                      className={menuItem}
+                      onClick={() => {
+                        setMenu(false);
+                        archive.mutate(projectId);
+                      }}
+                    >
                       <Archive className="w-4 h-4" /> Archive
                     </button>
                   ))}
@@ -240,13 +352,18 @@ const ProjectDetailPage = () => {
                   <button
                     role="menuitem"
                     className={cn(menuItem, "text-rose-600 dark:text-rose-400")}
-                    onClick={() => { setMenu(false); setConfirmDelete(true); }}
+                    onClick={() => {
+                      setMenu(false);
+                      setConfirmDelete(true);
+                    }}
                   >
                     <Trash2 className="w-4 h-4" /> Delete project
                   </button>
                 )}
                 {!isOwner && (
-                  <p className="px-3 py-2 text-xs text-neutral-500">Use the Team panel to leave this project.</p>
+                  <p className="px-3 py-2 text-xs text-neutral-500">
+                    Use the Team panel to leave this project.
+                  </p>
                 )}
               </div>
             )}
@@ -271,12 +388,21 @@ const ProjectDetailPage = () => {
 
       {/* Hero */}
       <section className="relative overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111]">
-        <span className={cn("absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b", c.grad)} />
+        <span
+          className={cn(
+            "absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b",
+            c.grad,
+          )}
+        />
         <div className="p-4 sm:p-5 pl-6 sm:pl-7 space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
             {/* Identity */}
             <div className="flex items-start gap-3.5 min-w-0 flex-1">
-              <ProjectIcon icon={project.icon} color={project.color} size={44} />
+              <ProjectIcon
+                icon={project.icon}
+                color={project.color}
+                size={44}
+              />
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-white break-words">
                   {project.title}
@@ -300,7 +426,10 @@ const ProjectDetailPage = () => {
                   {isOwner && writable && project.visibility === "team" && (
                     <button
                       onClick={() => setInviting(true)}
-                      className={cn("inline-flex items-center gap-1.5 text-xs font-semibold hover:underline cursor-pointer", c.text)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-xs font-semibold hover:underline cursor-pointer",
+                        c.text,
+                      )}
                     >
                       <UserPlus className="w-3.5 h-3.5" /> Invite
                     </button>
@@ -332,9 +461,14 @@ const ProjectDetailPage = () => {
                       : "bg-neutral-100 text-neutral-500 dark:bg-white/5 dark:text-neutral-400",
                 },
               ].map((m) => (
-                <div key={m.label} className={cn("rounded-xl px-3 py-2", m.tone)}>
+                <div
+                  key={m.label}
+                  className={cn("rounded-xl px-3 py-2", m.tone)}
+                >
                   <dd className="text-lg font-bold leading-tight">{m.value}</dd>
-                  <dt className="text-[11px] font-medium opacity-70">{m.label}</dt>
+                  <dt className="text-[11px] font-medium opacity-70">
+                    {m.label}
+                  </dt>
                 </div>
               ))}
             </dl>
@@ -343,7 +477,12 @@ const ProjectDetailPage = () => {
           {/* Progress strip */}
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <ProgressBar percent={stats.percent} color={project.color} height={6} label="Project progress" />
+              <ProgressBar
+                percent={stats.percent}
+                color={project.color}
+                height={6}
+                label="Project progress"
+              />
             </div>
             {project.deadline && (
               <span className="text-xs text-neutral-500 font-mono whitespace-nowrap">
@@ -355,7 +494,10 @@ const ProjectDetailPage = () => {
       </section>
 
       {/* Tabs */}
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800">
+      <div
+        role="tablist"
+        className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800"
+      >
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -371,7 +513,12 @@ const ProjectDetailPage = () => {
           >
             {t.label}
             {tab === t.key && (
-              <span className={cn("absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-gradient-to-r", c.grad)} />
+              <span
+                className={cn(
+                  "absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-gradient-to-r",
+                  c.grad,
+                )}
+              />
             )}
           </button>
         ))}
@@ -389,6 +536,10 @@ const ProjectDetailPage = () => {
         />
       )}
 
+      {tab === "calendar" && (
+        <ProjectCalendar projectId={projectId} onOpenTask={openTask} />
+      )}
+
       {tab === "team" && (
         <TeamTable
           project={project}
@@ -404,29 +555,73 @@ const ProjectDetailPage = () => {
             <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] p-5 grid sm:grid-cols-2 gap-5">
               {[
                 ["Category", project.category],
-                ["Visibility", project.visibility === "team" ? "Team project" : "Private"],
-                ["Start date", project.startDate ? fmtDate(project.startDate, "MMM d, yyyy") : "Not set"],
-                ["Deadline", project.deadline ? fmtDate(project.deadline, "MMM d, yyyy") : "Not set"],
+                [
+                  "Visibility",
+                  project.visibility === "team" ? "Team project" : "Private",
+                ],
+                [
+                  "Start date",
+                  project.startDate
+                    ? fmtDate(project.startDate, "MMM d, yyyy")
+                    : "Not set",
+                ],
+                [
+                  "Deadline",
+                  project.deadline
+                    ? fmtDate(project.deadline, "MMM d, yyyy")
+                    : "Not set",
+                ],
                 ["Owner", project.owner?.name ?? "—"],
                 ["Created", fmtDate(project.createdAt, "MMM d, yyyy")],
               ].map(([k, v]) => (
                 <div key={k}>
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-neutral-400">{k}</p>
-                  <p className="text-sm font-medium text-neutral-900 dark:text-white mt-0.5">{v}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-widest text-neutral-400">
+                    {k}
+                  </p>
+                  <p className="text-sm font-medium text-neutral-900 dark:text-white mt-0.5">
+                    {v}
+                  </p>
                 </div>
               ))}
             </section>
             <section className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] p-5">
-              <h3 className="font-semibold text-neutral-900 dark:text-white mb-4">Task breakdown</h3>
+              <h3 className="font-semibold text-neutral-900 dark:text-white mb-4">
+                Task breakdown
+              </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  ["Not started", stats.notStarted, "text-neutral-700 dark:text-neutral-200", "bg-neutral-100 dark:bg-white/5"],
-                  ["In progress", stats.inProgress, "text-violet-700 dark:text-violet-300", "bg-violet-50 dark:bg-violet-500/10"],
-                  ["Completed", stats.completed, "text-emerald-700 dark:text-emerald-300", "bg-emerald-50 dark:bg-emerald-500/10"],
-                  ["Overdue", stats.overdue, "text-rose-700 dark:text-rose-300", "bg-rose-50 dark:bg-rose-500/10"],
+                  [
+                    "Not started",
+                    stats.notStarted,
+                    "text-neutral-700 dark:text-neutral-200",
+                    "bg-neutral-100 dark:bg-white/5",
+                  ],
+                  [
+                    "In progress",
+                    stats.inProgress,
+                    "text-violet-700 dark:text-violet-300",
+                    "bg-violet-50 dark:bg-violet-500/10",
+                  ],
+                  [
+                    "Completed",
+                    stats.completed,
+                    "text-emerald-700 dark:text-emerald-300",
+                    "bg-emerald-50 dark:bg-emerald-500/10",
+                  ],
+                  [
+                    "Overdue",
+                    stats.overdue,
+                    "text-rose-700 dark:text-rose-300",
+                    "bg-rose-50 dark:bg-rose-500/10",
+                  ],
                 ].map(([label, n, text, bg]) => (
-                  <div key={label as string} className={cn("rounded-xl p-4", bg as string)}>
-                    <p className={cn("text-3xl font-bold", text as string)}>{n}</p>
+                  <div
+                    key={label as string}
+                    className={cn("rounded-xl p-4", bg as string)}
+                  >
+                    <p className={cn("text-3xl font-bold", text as string)}>
+                      {n}
+                    </p>
                     <p className="text-xs text-neutral-500 mt-0.5">{label}</p>
                   </div>
                 ))}
@@ -442,8 +637,12 @@ const ProjectDetailPage = () => {
         </div>
       )}
 
-      {tab === "files" && <FilesTab projectId={projectId} writable={writable} />}
-      {tab === "discussion" && <DiscussionTab projectId={projectId} writable={writable} />}
+      {tab === "files" && (
+        <FilesTab projectId={projectId} writable={writable} />
+      )}
+      {tab === "discussion" && (
+        <DiscussionTab projectId={projectId} writable={writable} />
+      )}
       {tab === "activity" && <ActivityTab projectId={projectId} />}
 
       {/* Task details panel + modals */}
@@ -463,8 +662,17 @@ const ProjectDetailPage = () => {
         taskId={taskModal.taskId}
         defaultStatus={taskModal.status}
       />
-      <ProjectFormModal open={editing} onClose={() => setEditing(false)} project={project} />
-      <InviteModal open={inviting} onClose={() => setInviting(false)} project={project} pending={data.pendingInvitations} />
+      <ProjectFormModal
+        open={editing}
+        onClose={() => setEditing(false)}
+        project={project}
+      />
+      <InviteModal
+        open={inviting}
+        onClose={() => setInviting(false)}
+        project={project}
+        pending={data.pendingInvitations}
+      />
       <ConfirmDialog
         open={confirmDelete}
         title="Delete this project?"
@@ -473,7 +681,9 @@ const ProjectDetailPage = () => {
         busy={remove.isPending}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() =>
-          remove.mutate(projectId, { onSuccess: () => navigate("/dashboard/projects", { replace: true }) })
+          remove.mutate(projectId, {
+            onSuccess: () => navigate("/dashboard/projects", { replace: true }),
+          })
         }
       />
     </div>

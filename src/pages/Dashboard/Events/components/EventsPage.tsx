@@ -1,332 +1,482 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { MoreHorizontal, Plus, Search } from "lucide-react";
-import { motion } from "framer-motion";
-import { useAllEvents, useGoingEvents, useMyEvents } from "../hooks/eventHooks";
-import { OngoingCard } from "./Ongoingcard";
-import { UpcomingCard } from "./Upcomingcard";
+import { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  CalendarCheck,
+  CalendarPlus,
+  CalendarX2,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+  Users,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { cn } from "../../../../lib/utils";
+import { EmptyBlock, GhostButton, PrimaryButton } from "../../Library/components/LibraryBits";
+import { useDebounced } from "../../Library/hooks/libraryHooks";
+import {
+  useEvents,
+  useFollowingEvents,
+  useGoingEvents,
+  useMyEvents,
+  useToggleInterest,
+} from "../hooks/eventHooks";
+import {
+  EVENT_CATEGORIES,
+  type EventItem,
+  type EventListParams,
+  type EventSort,
+} from "../types/eventTypes";
+import {
+  MODE_OPTIONS,
+  SORT_OPTIONS,
+  WHEN_OPTIONS,
+  filterEvents,
+  upcomingFirst,
+  whenRange,
+} from "../utils/eventUtils";
+import {
+  EventCard,
+  EventCardSkeleton,
+  EventGrid,
+  EventList,
+  EventRow,
+  EventRowSkeleton,
+} from "./EventCard";
+import { EventsPager, TabPill } from "./EventBits";
+import { EventDetailModal } from "./EventDetailModal";
+import { EventFormModal } from "./EventFormModal";
 
-/* ── Tab ─────────────────────────────────────────────────────────── */
-type Tab = "all" | "mine" | "going";
+type Tab = "discover" | "going" | "hosting" | "following" | "past";
+type View = "grid" | "list";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "all", label: "All Events" },
-  { id: "mine", label: "My Events" },
-  { id: "going", label: "Going" },
-];
+const pill =
+  "h-10 rounded-full px-4 text-sm bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 " +
+  "text-neutral-800 dark:text-neutral-100 cursor-pointer outline-none transition-colors dark:[color-scheme:dark] " +
+  "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 focus-visible:ring-2 focus-visible:ring-violet-500/40";
 
-/* ── Avatar stack (used in UpcomingCard) ─────────────────────────── */
-export const AvatarStack = ({
-  users,
-  max = 4,
-}: {
-  users: string[];
-  max?: number;
-}) => {
-  const shown = users.slice(0, max);
-  const extra = users.length - shown.length;
-  const colors = [
-    "bg-blue-400",
-    "bg-purple-400",
-    "bg-green-400",
-    "bg-orange-400",
-    "bg-pink-400",
-  ];
-  return (
-    <div className="flex items-center">
-      {shown.map((_, i) => (
-        <div
-          key={i}
-          className={`w-6 h-6 rounded-full border-2 border-white dark:border-[#111827] ${colors[i % colors.length]} -ml-1.5 first:ml-0 flex items-center justify-center`}
-        />
-      ))}
-      {extra > 0 && (
-        <div className="w-6 h-6 rounded-full border-2 border-white dark:border-[#111827] bg-slate-300 dark:bg-slate-600 -ml-1.5 flex items-center justify-center text-[8px] font-bold text-slate-600 dark:text-white">
-          +{extra}
-        </div>
-      )}
-    </div>
-  );
-};
-
-/* ═══════════════════════════════════════════════════════════════════
-   EVENTS PAGE
-═══════════════════════════════════════════════════════════════════ */
 export const EventsPage = () => {
+  const navigate = useNavigate();
+  const { eventId } = useParams<{ eventId?: string }>();
+
+  const [tab, setTab] = useState<Tab>("discover");
+  const [view, setView] = useState<View>("grid");
   const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<Tab>("all");
+  const [category, setCategory] = useState("");
+  const [mode, setMode] = useState("");
+  const [when, setWhen] = useState("");
+  const [sort, setSort] = useState<EventSort>("date");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(12);
+  const [form, setForm] = useState<{ event?: EventItem } | null>(null);
 
-  const q = search
-    ? `search=${encodeURIComponent(search)}&limit=30`
-    : "limit=30";
+  const q = useDebounced(search.trim());
+  const hasFilters = !!(q || category || mode || when);
+  const interest = useToggleInterest();
 
-  const { data: allData, isLoading: allLoad } = useAllEvents(q);
-  const { data: myEvents, isLoading: myLoad } = useMyEvents();
-  const { data: goingEvents, isLoading: goingLoad } = useGoingEvents();
+  /* ── Data ── */
+  const range = useMemo(() => whenRange(when), [when]);
 
-  const all = allData?.events ?? [];
-  const live = all.filter((e) => e.status === "live");
-  const upcoming = all.filter((e) => e.status === "upcoming");
-  const ended = all.filter((e) => e.status === "ended");
+  const serverParams: EventListParams = {
+    status: tab === "past" ? "ended" : "active",
+    search: q || undefined,
+    category: category || undefined,
+    mode: mode || undefined,
+    ...(tab === "past" ? {} : range),
+    sort: tab === "past" ? "date" : sort,
+    page,
+    limit: pageSize,
+  };
 
-  /* Stats cards — matching the 3-badge row in the screenshot */
-  const statCards = [
-    {
-      abbr: "UE",
-      label: "Upcoming Events",
-      sub: `${upcoming.length} events`,
-      abbBg: "bg-blue-100",
-      abbText: "text-blue-600",
-    },
-    {
-      abbr: "GE",
-      label: "Going",
-      sub: `${goingEvents?.length ?? 0} RSVP`,
-      abbBg: "bg-yellow-100",
-      abbText: "text-yellow-600",
-    },
-    {
-      abbr: "ME",
-      label: "My Events",
-      sub: `${myEvents?.length ?? 0} created`,
-      abbBg: "bg-green-100",
-      abbText: "text-green-600",
-    },
-  ];
+  const discover = useEvents(serverParams, tab === "discover");
+  const past = useEvents(serverParams, tab === "past");
+  const following = useFollowingEvents(page, pageSize, tab === "following");
+  const going = useGoingEvents();
+  const mine = useMyEvents();
 
-  /* What to show per tab */
-  const tabContent =
-    activeTab === "mine"
-      ? (myEvents ?? [])
-      : activeTab === "going"
-        ? (goingEvents ?? [])
-        : all;
+  const goingAll = useMemo(
+    () => upcomingFirst((going.data ?? []).filter((e) => e.status !== "ended")),
+    [going.data],
+  );
+  const hostingAll = useMemo(() => upcomingFirst(mine.data ?? []), [mine.data]);
 
-  const tabLoading =
-    activeTab === "mine" ? myLoad : activeTab === "going" ? goingLoad : allLoad;
+  const clientFilter = { q, category, mode, when };
+  const goingList = useMemo(
+    () => filterEvents(goingAll, clientFilter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goingAll, q, category, mode, when],
+  );
+  const hostingList = useMemo(
+    () => filterEvents(hostingAll, clientFilter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hostingAll, q, category, mode, when],
+  );
+  const followingList = useMemo(
+    () => filterEvents(following.data?.events ?? [], clientFilter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [following.data, q, category, mode, when],
+  );
+
+  const active =
+    tab === "discover"
+      ? discover
+      : tab === "past"
+        ? past
+        : tab === "following"
+          ? following
+          : tab === "going"
+            ? going
+            : mine;
+
+  let items: EventItem[] = [];
+  let total = 0;
+  let pages = 1;
+
+  if (tab === "discover" || tab === "past") {
+    const data = tab === "discover" ? discover.data : past.data;
+    items = data?.events ?? [];
+    total = data?.total ?? 0;
+    pages = data?.pages ?? 1;
+  } else if (tab === "following") {
+    items = followingList;
+    total = following.data?.total ?? 0;
+    pages = following.data?.pages ?? 1;
+  } else {
+    const all = tab === "going" ? goingList : hostingList;
+    total = all.length;
+    pages = Math.max(1, Math.ceil(all.length / pageSize));
+    items = all.slice((page - 1) * pageSize, page * pageSize);
+  }
+
+  /* ── Actions ── */
+  const resetPage = <T,>(setter: (v: T) => void) => (v: T) => {
+    setter(v);
+    setPage(1);
+  };
+  const changeTab = (t: Tab) => {
+    setTab(t);
+    setPage(1);
+  };
+  const clearFilters = () => {
+    setSearch("");
+    setCategory("");
+    setMode("");
+    setWhen("");
+    setPage(1);
+  };
+  const openEvent = (id: string) => navigate(`/dashboard/events/${id}`);
+  const closeEvent = () => navigate("/dashboard/events");
+
+  /* ── Render pieces ── */
+  const emptyState = () => {
+    if (hasFilters)
+      return (
+        <EmptyBlock
+          icon={<Search className="w-5 h-5" />}
+          title="No events match your filters"
+          text="Try a different date or category, or clear the filters to see everything."
+          action={<GhostButton onClick={clearFilters}>Clear filters</GhostButton>}
+        />
+      );
+    const create = (
+      <PrimaryButton onClick={() => setForm({})}>
+        <Plus className="w-4 h-4" /> Create event
+      </PrimaryButton>
+    );
+    switch (tab) {
+      case "going":
+        return (
+          <EmptyBlock
+            icon={<CalendarCheck className="w-5 h-5" />}
+            title="You haven’t RSVP’d to anything yet"
+            text="Tap “I’m going” on an event and it will show up here."
+            action={<GhostButton onClick={() => changeTab("discover")}>Browse events</GhostButton>}
+          />
+        );
+      case "hosting":
+        return (
+          <EmptyBlock
+            icon={<CalendarPlus className="w-5 h-5" />}
+            title="You’re not hosting any events"
+            text="Run a study session, society meeting or a campus mixer and invite everyone."
+            action={create}
+          />
+        );
+      case "following":
+        return (
+          <EmptyBlock
+            icon={<Users className="w-5 h-5" />}
+            title="Nothing from organizers you follow"
+            text="Follow an organizer from any event page and their events will appear here."
+            action={<GhostButton onClick={() => changeTab("discover")}>Find organizers</GhostButton>}
+          />
+        );
+      case "past":
+        return (
+          <EmptyBlock
+            icon={<CalendarX2 className="w-5 h-5" />}
+            title="No past events yet"
+            text="Events that have finished will be listed here."
+          />
+        );
+      default:
+        return (
+          <EmptyBlock
+            icon={<CalendarPlus className="w-5 h-5" />}
+            title="No events coming up"
+            text="Nothing is scheduled right now. Be the first to host something."
+            action={create}
+          />
+        );
+    }
+  };
+
+  const content = () => {
+    if (active.isLoading)
+      return view === "grid" ? (
+        <EventGrid>
+          {Array.from({ length: Math.min(pageSize, 8) }).map((_, i) => (
+            <EventCardSkeleton key={i} />
+          ))}
+        </EventGrid>
+      ) : (
+        <EventList>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <EventRowSkeleton key={i} />
+          ))}
+        </EventList>
+      );
+
+    if (active.isError)
+      return (
+        <EmptyBlock
+          icon={<WifiOff className="w-5 h-5" />}
+          title="Couldn’t load events"
+          text="Check your connection and try again."
+          action={<GhostButton onClick={() => active.refetch()}>Try again</GhostButton>}
+        />
+      );
+
+    if (!items.length) return emptyState();
+
+    const Item = view === "grid" ? EventCard : EventRow;
+    const Wrap = view === "grid" ? EventGrid : EventList;
+    return (
+      <div className={cn("transition-opacity", active.isFetching && "opacity-60")}>
+        <Wrap>
+          {items.map((e) => (
+            <Item
+              key={e.id}
+              event={e}
+              onOpen={openEvent}
+              onToggleInterest={(id) => interest.mutate(id)}
+            />
+          ))}
+        </Wrap>
+      </div>
+    );
+  };
+
+  const showPager = !active.isLoading && !active.isError && items.length > 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#080E1A] font-['DM_Sans',sans-serif]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7">
-        {/* ── Page header ──────────────────────────────────────── */}
-        <div className="flex items-center justify-between mb-7">
-          <div>
-            <h1 className="text-[22px] font-black text-slate-900 dark:text-white">
-              Events
-            </h1>
-            <p className="text-sm text-slate-400 dark:text-white/40 mt-0.5">
-              Discover &amp; join campus events
-            </p>
-          </div>
-          <Link to="create">
-            <button className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition-colors shadow-sm shadow-blue-500/25">
-              <Plus size={15} />
-              Create Event
+    <div className="max-w-[1400px] mx-auto space-y-6 pb-10 px-1">
+      {/* ── Header ── */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white">
+            Events
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 max-w-xl">
+            See what’s happening on campus, RSVP in a tap, and host your own.
+          </p>
+        </div>
+        <PrimaryButton onClick={() => setForm({})}>
+          <Plus className="w-4 h-4" /> Create event
+        </PrimaryButton>
+      </div>
+
+      {/* ── Tabs ── */}
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Event lists">
+        <TabPill active={tab === "discover"} onClick={() => changeTab("discover")}>
+          Discover
+        </TabPill>
+        <TabPill
+          active={tab === "going"}
+          onClick={() => changeTab("going")}
+          count={going.data ? goingAll.length : undefined}
+        >
+          Going
+        </TabPill>
+        <TabPill
+          active={tab === "hosting"}
+          onClick={() => changeTab("hosting")}
+          count={mine.data ? hostingAll.length : undefined}
+        >
+          Hosting
+        </TabPill>
+        <TabPill active={tab === "following"} onClick={() => changeTab("following")}>
+          Following
+        </TabPill>
+        <TabPill active={tab === "past"} onClick={() => changeTab("past")}>
+          Past
+        </TabPill>
+      </div>
+
+      {/* ── Toolbar ── */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:w-72">
+          <input
+            value={search}
+            onChange={(e) => resetPage(setSearch)(e.target.value)}
+            placeholder="Search events, places or hosts"
+            aria-label="Search events"
+            className={cn(pill, "w-full pr-10 placeholder:text-neutral-400 cursor-text")}
+          />
+          {search ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => resetPage(setSearch)("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
             </button>
-          </Link>
+          ) : (
+            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+          )}
         </div>
 
-        {/* ── Stats row ─────────────────────────────────────────── */}
-        <div className="grid grid-cols-3 gap-4 mb-7">
-          {statCards.map((s) => (
-            <div
-              key={s.label}
-              className="flex items-center gap-3 bg-white dark:bg-[#111827] rounded-2xl border border-slate-100 dark:border-white/6 px-4 py-3.5 shadow-sm"
+        <select
+          value={category}
+          onChange={(e) => resetPage(setCategory)(e.target.value)}
+          className={pill}
+          aria-label="Category"
+        >
+          <option value="">All categories</option>
+          {EVENT_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        {tab !== "past" && (
+          <select
+            value={when}
+            onChange={(e) => resetPage(setWhen)(e.target.value)}
+            className={pill}
+            aria-label="Date"
+          >
+            {WHEN_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <select
+          value={mode}
+          onChange={(e) => resetPage(setMode)(e.target.value)}
+          className={pill}
+          aria-label="Format"
+        >
+          {MODE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+
+        {tab === "discover" && (
+          <select
+            value={sort}
+            onChange={(e) => resetPage(setSort)(e.target.value as EventSort)}
+            className={pill}
+            aria-label="Sort by"
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="text-sm font-medium text-[#4b0082] dark:text-[#d9b8ff] hover:underline cursor-pointer px-1"
+          >
+            Clear filters
+          </button>
+        )}
+
+        <div
+          className="ml-auto inline-flex p-1 rounded-full bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800"
+          role="group"
+          aria-label="Layout"
+        >
+          {(
+            [
+              ["grid", LayoutGrid, "Grid view"],
+              ["list", List, "List view"],
+            ] as const
+          ).map(([v, Icon, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-label={label}
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={cn(
+                "w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors",
+                view === v
+                  ? "bg-[#4b0082] text-white dark:bg-[#9d4edd]"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
+              )}
             >
-              <div
-                className={`w-10 h-10 rounded-xl ${s.abbBg} ${s.abbText} flex items-center justify-center font-black text-[11px] flex-shrink-0`}
-              >
-                {s.abbr}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[13px] font-bold text-slate-900 dark:text-white truncate">
-                  {s.label}
-                </p>
-                <p className="text-[11px] text-slate-400 dark:text-white/40 font-medium">
-                  {s.sub}
-                </p>
-              </div>
-            </div>
+              <Icon className="w-4 h-4" />
+            </button>
           ))}
         </div>
-
-        {/* ── Search + Tabs ─────────────────────────────────────── */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="relative flex-1 max-w-sm">
-            <Search
-              size={14}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search events..."
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/8 bg-white dark:bg-[#111827] text-sm text-slate-700 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-
-          <div className="flex gap-1 p-1 bg-white dark:bg-[#111827] rounded-xl border border-slate-100 dark:border-white/6 shadow-sm ml-auto">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setActiveTab(t.id)}
-                className={`px-4 py-1.5 rounded-lg text-[13px] font-bold transition-all ${
-                  activeTab === t.id
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-slate-500 dark:text-white/40 hover:text-slate-700 dark:hover:text-white/60"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ════════════════════════════════════════════════════════
-            ALL EVENTS VIEW  — matches the screenshot layout
-        ════════════════════════════════════════════════════════ */}
-        {activeTab === "all" && (
-          <>
-            {/* ── Ongoing / Live section ─────────────────────────── */}
-            {(live.length > 0 || allLoad) && (
-              <section className="mb-8">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    <h2 className="text-[16px] font-black text-slate-900 dark:text-white">
-                      Ongoing Event
-                    </h2>
-                  </div>
-                  <button className="text-slate-400 hover:text-slate-600 dark:hover:text-white">
-                    <MoreHorizontal size={18} />
-                  </button>
-                </div>
-                <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
-                  {allLoad
-                    ? Array.from({ length: 4 }).map((_, i) => (
-                        <OngoingCardSkeleton key={i} />
-                      ))
-                    : live.map((e, i) => (
-                        <motion.div
-                          key={e.id}
-                          initial={{ opacity: 0, x: 20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.05 }}
-                        >
-                          <OngoingCard event={e} />
-                        </motion.div>
-                      ))}
-                </div>
-              </section>
-            )}
-
-            {/* ── Upcoming section ───────────────────────────────── */}
-            <section className="mb-8">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-[16px] font-black text-slate-900 dark:text-white">
-                  Upcoming Event
-                </h2>
-                <button className="text-slate-400 hover:text-slate-600 dark:hover:text-white">
-                  <MoreHorizontal size={18} />
-                </button>
-              </div>
-              <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
-                {allLoad ? (
-                  Array.from({ length: 4 }).map((_, i) => (
-                    <UpcomingCardSkeleton key={i} />
-                  ))
-                ) : upcoming.length === 0 ? (
-                  <p className="text-sm text-slate-400 dark:text-white/30 py-6 px-2">
-                    No upcoming events right now
-                  </p>
-                ) : (
-                  upcoming.map((e, i) => (
-                    <motion.div
-                      key={e.id}
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.05 }}
-                    >
-                      <UpcomingCard event={e} />
-                    </motion.div>
-                  ))
-                )}
-              </div>
-            </section>
-
-            {/* ── Past events ────────────────────────────────────── */}
-            {ended.length > 0 && (
-              <section>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-[16px] font-black text-slate-900 dark:text-white">
-                    Past Events
-                  </h2>
-                  <button className="text-slate-400">
-                    <MoreHorizontal size={18} />
-                  </button>
-                </div>
-                <div className="flex gap-4 overflow-x-auto pb-1 scrollbar-hide -mx-1 px-1">
-                  {ended.map((e) => (
-                    <OngoingCard key={e.id} event={e} faded />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
-        )}
-
-        {/* ════════════════════════════════════════════════════════
-            MINE / GOING — grid layout
-        ════════════════════════════════════════════════════════ */}
-        {activeTab !== "all" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {tabLoading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <OngoingCardSkeleton key={i} grid />
-              ))
-            ) : tabContent.length === 0 ? (
-              <div className="col-span-3 text-center py-16">
-                <p className="text-slate-400 dark:text-white/30 text-sm">
-                  No events here yet
-                </p>
-              </div>
-            ) : (
-              tabContent.map((e, i) => <OngoingCard key={i} event={e} grid />)
-            )}
-          </div>
-        )}
       </div>
+
+      {/* ── List ── */}
+      {content()}
+
+      {showPager && (
+        <EventsPager
+          page={page}
+          pages={pages}
+          total={total}
+          pageSize={pageSize}
+          onPage={setPage}
+          onPageSize={(n) => {
+            setPageSize(n);
+            setPage(1);
+          }}
+        />
+      )}
+
+      {/* ── Modals ── */}
+      <EventDetailModal
+        eventId={eventId}
+        onClose={closeEvent}
+        onEdit={(event) => setForm({ event })}
+      />
+      <EventFormModal
+        open={!!form}
+        event={form?.event}
+        onClose={() => setForm(null)}
+        onSaved={(event) => {
+          setForm(null);
+          openEvent(event.id);
+        }}
+      />
     </div>
   );
 };
-
-/* ── Skeleton components ─────────────────────────────────────────── */
-const OngoingCardSkeleton = ({ grid }: { grid?: boolean }) => (
-  <div
-    className={`flex-shrink-0 bg-white dark:bg-[#111827] rounded-2xl overflow-hidden animate-pulse border border-slate-100 dark:border-white/6 ${grid ? "w-full" : "w-44"}`}
-  >
-    <div
-      className={`bg-slate-200 dark:bg-white/8 ${grid ? "h-40" : "h-28"} w-full`}
-    />
-    <div className="p-3 space-y-2">
-      <div className="h-3 bg-slate-200 dark:bg-white/8 rounded w-3/4" />
-      <div className="h-2.5 bg-slate-200 dark:bg-white/8 rounded w-1/2" />
-    </div>
-  </div>
-);
-
-const UpcomingCardSkeleton = () => (
-  <div className="flex-shrink-0 w-44 bg-white dark:bg-[#111827] rounded-2xl p-4 animate-pulse border border-slate-100 dark:border-white/6 space-y-3">
-    <div className="h-6 w-24 bg-slate-200 dark:bg-white/8 rounded-full" />
-    <div className="h-3 bg-slate-200 dark:bg-white/8 rounded w-full" />
-    <div className="h-2.5 bg-slate-200 dark:bg-white/8 rounded w-3/4" />
-    <div className="flex gap-1">
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="w-6 h-6 rounded-full bg-slate-200 dark:bg-white/8 -ml-1 first:ml-0"
-        />
-      ))}
-    </div>
-  </div>
-);

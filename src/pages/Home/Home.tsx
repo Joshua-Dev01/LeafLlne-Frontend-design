@@ -1,885 +1,308 @@
-import { useEffect, useRef } from "react";
-import * as THREE from "three";
-import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
+import { NotebookPen, Library, KanbanSquare, CalendarDays, Sparkles } from "lucide-react";
 import Navbar from "../../components/Navbar/Navbar";
-import FeatureSection from "./FeatureSection";
-import CategoriesSection from "./categories";
-import Stats from "./Stats";
-import TestimonialCarousel from "./TestimonialCarousel";
 import Footer from "../../components/footer/Footer";
 
-/* ─── Design Tokens ───────────────────────────────── */
-const T = {
-  navy: "#0D1F3C",
-  navyMid: "#163061",
-  gold: "#C49A2A",
-  goldLight: "#E8C05A",
-  cream: "#F7F4EE",
-  white: "#FFFFFF",
-  slate: "#4A5568",
-  muted: "#8A9BB0",
-};
+const ACCENT = "#e55bf0";
 
-/* ─── Crest SVG (matches original exactly) ─────────── */
-const Crest = () => (
+/* ── Hero: dotted field with the four parts of Leafline linked together ── */
+const nodes = [
+  { x: 120, y: 300, label: "Notes" },
+  { x: 300, y: 140, label: "Library" },
+  { x: 330, y: 380, label: "Library AI" },
+  { x: 520, y: 250, label: "Projects" },
+  { x: 560, y: 430, label: "Events" },
+];
+const arcs = [
+  "M120 300 Q140 160 300 140",
+  "M300 140 Q480 60 520 250",
+  "M120 300 Q170 400 330 380",
+  "M330 380 Q480 380 520 250",
+  "M520 250 Q600 340 560 430",
+];
+
+const HeroField = () => (
   <svg
-    width="72"
-    height="72"
-    viewBox="0 0 72 72"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 700 520"
+    className="pointer-events-none absolute right-0 top-16 w-full opacity-70 md:w-[68%] md:opacity-100"
+    aria-hidden="true"
   >
-    <circle cx="36" cy="36" r="34" stroke={T.gold} strokeWidth="2" />
-    <circle
-      cx="36"
-      cy="36"
-      r="28"
-      stroke={T.gold}
-      strokeWidth="0.75"
-      strokeDasharray="4 3"
-    />
-    <path
-      d="M36 12 L40 26 L54 26 L43 34 L47 48 L36 40 L25 48 L29 34 L18 26 L32 26 Z"
-      fill={T.gold}
-      opacity="0.85"
-    />
-    <text
-      x="36"
-      y="60"
-      textAnchor="middle"
-      fontSize="6"
-      fill={T.gold}
-      fontFamily="Georgia, serif"
-      letterSpacing="2"
-    >
-      LEAFLINE
-    </text>
+    <defs>
+      <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse">
+        <circle cx="5" cy="5" r="1" fill="#fff" fillOpacity="0.28" />
+      </pattern>
+      <radialGradient id="fade" cx="55%" cy="50%" r="60%">
+        <stop offset="0" stopColor="#fff" />
+        <stop offset="1" stopColor="#000" />
+      </radialGradient>
+      <mask id="m">
+        <rect width="700" height="520" fill="url(#fade)" />
+      </mask>
+    </defs>
+    <rect width="700" height="520" fill="url(#dots)" mask="url(#m)" />
+    {arcs.map((d, i) => (
+      <g key={d}>
+        <path d={d} fill="none" stroke="#fff" strokeOpacity="0.22" />
+        <path
+          d={d}
+          fill="none"
+          stroke={ACCENT}
+          strokeWidth="1.5"
+          strokeDasharray="36 400"
+          className="ll-flow"
+          style={{ animationDelay: `${i * 0.9}s` }}
+        />
+      </g>
+    ))}
+    {nodes.map((n, i) => (
+      <g key={n.label}>
+        <circle cx={n.x} cy={n.y} r="14" fill={ACCENT} fillOpacity="0.18" className="ll-pulse" style={{ animationDelay: `${i * 0.6}s` }} />
+        <circle cx={n.x} cy={n.y} r="6" fill={ACCENT} />
+        <text x={n.x + 16} y={n.y + 5} fill="#fff" fontSize="15" fontWeight="500">
+          {n.label}
+        </text>
+      </g>
+    ))}
   </svg>
 );
 
-/* ─── Gold diamond divider ────────────────────────── */
-const Divider = () => (
-  <div
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: "12px",
-      margin: "0",
-      maxWidth: "300px",
-    }}
-  >
-    <div style={{ flex: 1, height: "1px", background: T.gold, opacity: 0.4 }} />
-    <div
-      style={{
-        width: "6px",
-        height: "6px",
-        background: T.gold,
-        transform: "rotate(45deg)",
-        opacity: 0.7,
-      }}
-    />
-    <div style={{ flex: 1, height: "1px", background: T.gold, opacity: 0.4 }} />
+const inside = [
+  { icon: NotebookPen, label: "Notes" },
+  { icon: Library, label: "Library" },
+  { icon: KanbanSquare, label: "Projects" },
+  { icon: CalendarDays, label: "Events" },
+  { icon: Sparkles, label: "Library AI" },
+];
+
+/* ── Feature cards: each shows a small picture of the real feature ── */
+const Bar = ({ w, hi }: { w: string; hi?: boolean }) => (
+  <div className="h-2 rounded-full" style={{ width: w, background: hi ? `${ACCENT}99` : "rgba(255,255,255,.12)" }} />
+);
+
+const NotesArt = () => (
+  <div className="flex h-full overflow-hidden rounded-lg border border-white/10 bg-black/40 text-xs">
+    <div className="w-2/5 space-y-1 border-r border-white/10 p-3 text-white/60">
+      <p className="mb-2 text-white/35">Subjects</p>
+      {["CSC 301 Algorithms", "MTH 205 Calculus", "GST 211 Ethics"].map((t, i) => (
+        <p key={t} className="truncate rounded px-2 py-1.5" style={i === 0 ? { background: `${ACCENT}26`, color: "#fff" } : undefined}>{t}</p>
+      ))}
+    </div>
+    <div className="flex-1 space-y-3 p-4">
+      <p className="text-sm font-medium text-white">Graph traversal</p>
+      <Bar w="92%" /> <Bar w="78%" /> <Bar w="85%" hi /> <Bar w="40%" />
+    </div>
   </div>
 );
 
-/* ─── 3-D Canvas Panel ────────────────────────────── */
-const ThreeScene = () => {
-  const mountRef = useRef<HTMLDivElement | null>(null);
+const LibraryArt = () => (
+  <div className="space-y-2 text-xs">
+    <div className="rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-white/40">Search past questions, slides, textbooks</div>
+    {[["PDF", "CSC 301 past questions 2023"], ["PDF", "Calculus lecture slides, week 4"]].map(([t, n]) => (
+      <div key={n} className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
+        <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-black" style={{ background: ACCENT }}>{t}</span>
+        <span className="truncate text-white/80">{n}</span>
+      </div>
+    ))}
+  </div>
+);
 
-  useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
-
-    const W = mount.clientWidth;
-    const H = mount.clientHeight;
-
-    /* Renderer — alpha:true so white page shows through */
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(W, H);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    mount.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    /* No scene.background — transparent so white hero shows through */
-
-    const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 100);
-    camera.position.set(0, 0.5, 9);
-
-    /* ── Lights ── */
-    scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-
-    const sun = new THREE.DirectionalLight(0xfff8e8, 2.2);
-    sun.position.set(6, 10, 8);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    scene.add(sun);
-
-    const goldPt = new THREE.PointLight(0xc49a2a, 3.5, 20);
-    goldPt.position.set(-3, 2, 5);
-    scene.add(goldPt);
-
-    const navyPt = new THREE.PointLight(0x163061, 2.2, 16);
-    navyPt.position.set(3, -3, 4);
-    scene.add(navyPt);
-
-    /* ── Shared materials ── */
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xc49a2a,
-      metalness: 0.78,
-      roughness: 0.18,
-      emissive: 0x7a5a10,
-      emissiveIntensity: 0.12,
-    });
-    const pageMat = new THREE.MeshStandardMaterial({
-      color: 0xf5f0e6,
-      metalness: 0,
-      roughness: 0.95,
-    });
-
-    /* ── Book factory ── */
-    const bookPalette = [
-      0x0d1f3c, 0x163061, 0x8b2020, 0x1a5a3a, 0x4a3080, 0x0a3a5a, 0x5a3510,
-      0x1a4555,
-    ];
-
-    function makeBook(colorHex: number, thick: number) {
-      const g = new THREE.Group();
-      const BW = 1.1,
-        BH = 1.65;
-      const cMat = new THREE.MeshStandardMaterial({
-        color: colorHex,
-        metalness: 0.06,
-        roughness: 0.72,
-      });
-
-      const body = new THREE.Mesh(new THREE.BoxGeometry(BW, BH, thick), cMat);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      g.add(body);
-
-      const spine = new THREE.Mesh(
-        new THREE.BoxGeometry(0.045, BH, thick + 0.012),
-        goldMat,
-      );
-      spine.position.x = -BW / 2 + 0.022;
-      g.add(spine);
-
-      const pages = new THREE.Mesh(
-        new THREE.BoxGeometry(BW - 0.07, BH - 0.07, thick - 0.025),
-        pageMat,
-      );
-      pages.position.x = 0.025;
-      g.add(pages);
-
-      const topBar = new THREE.Mesh(
-        new THREE.BoxGeometry(BW, 0.03, thick + 0.012),
-        goldMat,
-      );
-      topBar.position.y = BH / 2;
-      g.add(topBar);
-
-      return g;
-    }
-
-    /* ── Central open-book centrepiece ── */
-    const openBook = new THREE.Group();
-
-    const pageFaceL = new THREE.MeshStandardMaterial({
-      color: 0xfaf6ee,
-      metalness: 0,
-      roughness: 0.9,
-    });
-    const pageFaceR = new THREE.MeshStandardMaterial({
-      color: 0xf2ece0,
-      metalness: 0,
-      roughness: 0.9,
-    });
-
-    const leftPage = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 1.8, 0.06),
-      pageFaceL,
-    );
-    leftPage.position.set(-0.67, 0, 0);
-    leftPage.rotation.y = 0.18;
-    leftPage.castShadow = true;
-    openBook.add(leftPage);
-
-    const rightPage = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 1.8, 0.06),
-      pageFaceR,
-    );
-    rightPage.position.set(0.67, 0, 0);
-    rightPage.rotation.y = -0.18;
-    rightPage.castShadow = true;
-    openBook.add(rightPage);
-
-    const centerSpine = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 1.82, 0.14),
-      goldMat,
-    );
-    openBook.add(centerSpine);
-
-    /* ruling lines */
-    for (let li = 0; li < 9; li++) {
-      const y = -0.72 + li * 0.18;
-      const ruleMat = new THREE.MeshStandardMaterial({
-        color: 0xc49a2a,
-        metalness: 0.4,
-        roughness: 0.6,
-      });
-      const ruleL = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.01, 0.065),
-        ruleMat,
-      );
-      ruleL.position.set(-0.67, y, 0.01);
-      ruleL.rotation.y = 0.18;
-      openBook.add(ruleL);
-      const ruleR = new THREE.Mesh(
-        new THREE.BoxGeometry(1.1, 0.01, 0.065),
-        ruleMat,
-      );
-      ruleR.position.set(0.67, y, 0.01);
-      ruleR.rotation.y = -0.18;
-      openBook.add(ruleR);
-    }
-
-    openBook.position.set(0, 0.3, 0);
-    openBook.rotation.x = -0.12;
-    scene.add(openBook);
-
-    /* ── Orbiting books ── */
-    const orbitBooks: Array<{
-      mesh: THREE.Group;
-      angle: number;
-      radius: number;
-      baseY: number;
-      orbitSpeed: number;
-      rotX: number;
-      rotY: number;
-      floatFreq: number;
-      floatPhase: number;
-    }> = [];
-    for (let i = 0; i < 8; i++) {
-      const thick = 0.17 + Math.random() * 0.27;
-      const bk = makeBook(bookPalette[i % bookPalette.length], thick);
-      const angle = (i / 8) * Math.PI * 2;
-      const radius = 3.0 + Math.random() * 1.5;
-      const baseY = (Math.random() - 0.5) * 3.5;
-
-      bk.position.set(
-        Math.cos(angle) * radius,
-        baseY,
-        Math.sin(angle) * radius * 0.32 - 1.2,
-      );
-      bk.rotation.set(
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2,
-        Math.random() * Math.PI * 2,
-      );
-      scene.add(bk);
-
-      orbitBooks.push({
-        mesh: bk,
-        angle,
-        radius,
-        baseY,
-        orbitSpeed:
-          (0.0035 + Math.random() * 0.003) * (Math.random() > 0.5 ? 1 : -1),
-        rotX: (Math.random() - 0.5) * 0.008,
-        rotY: (Math.random() - 0.5) * 0.011,
-        floatFreq: 0.4 + Math.random() * 0.55,
-        floatPhase: Math.random() * Math.PI * 2,
-      });
-    }
-
-    /* ── Gold particles ── */
-    const PARTS = 300;
-    const pPos = new Float32Array(PARTS * 3);
-    for (let i = 0; i < PARTS; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 22;
-      pPos[i * 3 + 1] = (Math.random() - 0.5) * 14;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 12 - 4;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0xc49a2a,
-      size: 0.055,
-      transparent: true,
-      opacity: 0.4,
-      sizeAttenuation: true,
-    });
-    const particles = new THREE.Points(pGeo, pMat);
-    scene.add(particles);
-
-    /* ── Decorative torus rings ── */
-    const torusMat = new THREE.MeshStandardMaterial({
-      color: 0xc49a2a,
-      metalness: 0.88,
-      roughness: 0.14,
-      emissive: 0xb08020,
-      emissiveIntensity: 0.12,
-    });
-    const ring1 = new THREE.Mesh(
-      new THREE.TorusGeometry(3.0, 0.02, 16, 180),
-      torusMat,
-    );
-    ring1.position.z = -3.5;
-    scene.add(ring1);
-
-    const ring2 = new THREE.Mesh(
-      new THREE.TorusGeometry(1.9, 0.013, 16, 120),
-      torusMat,
-    );
-    ring2.position.z = -2.5;
-    ring2.rotation.x = Math.PI / 2.6;
-    scene.add(ring2);
-
-    /* ── Small sparkle spheres ── */
-    const sparkMat = new THREE.MeshStandardMaterial({
-      color: 0xe8c05a,
-      metalness: 0.9,
-      roughness: 0.08,
-      emissive: 0xc49a2a,
-      emissiveIntensity: 0.45,
-    });
-    [
-      [-2.6, 2.2, 1.2],
-      [2.4, 1.6, 0.6],
-      [-1.6, -2.0, 0.9],
-      [2.0, -1.6, 1.1],
-      [-3.0, -0.5, 0.5],
-      [0.5, 2.8, 0.8],
-    ].forEach(([x, y, z]) => {
-      const s = new THREE.Mesh(
-        new THREE.SphereGeometry(0.06 + Math.random() * 0.05, 8, 8),
-        sparkMat,
-      );
-      s.position.set(x, y, z);
-      scene.add(s);
-    });
-
-    /* ── Mouse parallax ── */
-    const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-    const onMove = (e: MouseEvent) => {
-      const r = mount.getBoundingClientRect();
-      mouse.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-      mouse.ty = -((e.clientY - r.top) / r.height - 0.5) * 2;
-    };
-    window.addEventListener("mousemove", onMove);
-
-    /* ── Animation loop ── */
-    let raf = 0;
-    const clock = new THREE.Clock();
-
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const t = clock.getElapsedTime();
-
-      mouse.x += (mouse.tx - mouse.x) * 0.04;
-      mouse.y += (mouse.ty - mouse.y) * 0.04;
-      camera.position.x += (mouse.x * 0.8 - camera.position.x) * 0.03;
-      camera.position.y += (mouse.y * 0.5 - camera.position.y) * 0.03;
-      camera.lookAt(0, 0, 0);
-
-      /* open book floats gently */
-      openBook.position.y = 0.3 + Math.sin(t * 0.6) * 0.12;
-      openBook.rotation.y = Math.sin(t * 0.24) * 0.1;
-
-      /* orbiting books */
-      orbitBooks.forEach((b) => {
-        b.angle += b.orbitSpeed;
-        b.mesh.position.x = Math.cos(b.angle) * b.radius;
-        b.mesh.position.y =
-          b.baseY + Math.sin(t * b.floatFreq + b.floatPhase) * 0.32;
-        b.mesh.position.z = Math.sin(b.angle) * b.radius * 0.32 - 1.2;
-        b.mesh.rotation.x += b.rotX;
-        b.mesh.rotation.y += b.rotY;
-      });
-
-      /* rings */
-      ring1.rotation.z = t * 0.11;
-      ring1.rotation.x = t * 0.055;
-      ring2.rotation.y = t * 0.14;
-      ring2.rotation.z = t * 0.07;
-
-      /* particles drift */
-      particles.rotation.y = t * 0.014;
-
-      /* gold light pulse */
-      goldPt.intensity = 3.0 + Math.sin(t * 1.2) * 0.7;
-
-      renderer.render(scene, camera);
-    };
-    tick();
-
-    /* ── Resize ── */
-    const onResize = () => {
-      const nW = mount.clientWidth;
-      const nH = mount.clientHeight;
-      camera.aspect = nW / nH;
-      camera.updateProjectionMatrix();
-      renderer.setSize(nW, nH);
-    };
-    window.addEventListener("resize", onResize);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("resize", onResize);
-      if (mount.contains(renderer.domElement))
-        mount.removeChild(renderer.domElement);
-      renderer.dispose();
-    };
-  }, []);
-
-  return (
-    <div
-      ref={mountRef}
-      style={{ width: "100%", height: "100%", minHeight: 500 }}
-    />
-  );
-};
-
-/* ─── Main Page ────────────────────────────────────── */
-const Home = () => {
-  return (
-    <div
-      style={{
-        background: T.white,
-        color: T.navy,
-        fontFamily: "Georgia, 'Times New Roman', serif",
-      }}
-    >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
-
-        .leafline-hero { font-family:'Cormorant Garamond',Georgia,serif; }
-        .leafline-body { font-family:'Source Sans 3',sans-serif; }
-
-        .hero-badge {
-          display:inline-flex; align-items:center; gap:8px;
-          background:#F7F4EE; border:1px solid rgba(196,154,42,0.35);
-          border-radius:2px; padding:5px 14px;
-          font-size:11px; letter-spacing:3px; text-transform:uppercase;
-          color:#C49A2A;
-          font-family:'Source Sans 3',sans-serif; font-weight:600;
-        }
-
-        .cta-primary {
-          background:#0D1F3C; color:#E8C05A;
-          border:1.5px solid #0D1F3C; padding:13px 36px;
-          font-family:'Source Sans 3',sans-serif; font-weight:600;
-          font-size:14px; letter-spacing:2px; text-transform:uppercase;
-          border-radius:2px; cursor:pointer; transition:all 0.25s ease;
-          text-decoration:none; display:inline-block;
-        }
-        .cta-primary:hover { background:#163061; border-color:#163061; transform:translateY(-2px); box-shadow:0 8px 24px rgba(13,31,60,0.18); }
-
-        .cta-secondary {
-          background:transparent; color:#0D1F3C;
-          border:1.5px solid rgba(13,31,60,0.3); padding:13px 36px;
-          font-family:'Source Sans 3',sans-serif; font-weight:600;
-          font-size:14px; letter-spacing:2px; text-transform:uppercase;
-          border-radius:2px; cursor:pointer; transition:all 0.25s ease;
-          text-decoration:none; display:inline-block;
-        }
-        .cta-secondary:hover { border-color:#0D1F3C; background:rgba(13,31,60,0.04); }
-
-        /* 3-D panel frame rings */
-        .three-wrap {
-          position:relative; width:100%; height:100%; min-height:520px;
-        }
-        .three-wrap::before {
-          content:'';
-          position:absolute; inset:-12px;
-          border:1px solid rgba(196,154,42,0.18);
-          border-radius:12px; pointer-events:none; z-index:2;
-        }
-        .three-wrap::after {
-          content:'';
-          position:absolute; inset:-24px;
-          border:1px solid rgba(196,154,42,0.08);
-          border-radius:18px; pointer-events:none; z-index:2;
-        }
-
-        /* floating info chips */
-        .chip {
-          position:absolute; z-index:10;
-          background:rgba(255,255,255,0.92);
-          border:1px solid rgba(196,154,42,0.28);
-          border-radius:10px; backdrop-filter:blur(8px);
-          padding:9px 14px;
-          display:flex; align-items:center; gap:10px;
-          font-family:'Source Sans 3',sans-serif;
-          color:#0D1F3C;
-          box-shadow:0 4px 20px rgba(13,31,60,0.09);
-          white-space:nowrap;
-        }
-        .chip-icon {
-          width:30px; height:30px; border-radius:7px;
-          background:rgba(196,154,42,0.12);
-          display:flex; align-items:center; justify-content:center; font-size:14px;
-        }
-        .chip-title { font-weight:600; font-size:12px; color:#0D1F3C; }
-        .chip-sub   { font-size:10px; color:#8A9BB0; margin-top:1px; }
-
-        @keyframes chipFloat {
-          0%,100% { transform:translateY(0px); }
-          50%      { transform:translateY(-7px); }
-        }
-        .cf1 { animation:chipFloat 4.0s ease-in-out infinite; }
-        .cf2 { animation:chipFloat 5.0s ease-in-out 0.8s infinite; }
-        .cf3 { animation:chipFloat 4.6s ease-in-out 0.4s infinite; }
-
-        .pattern-bg {
-          background-image:
-            repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(196,154,42,0.05) 39px,rgba(196,154,42,0.05) 40px),
-            repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(196,154,42,0.05) 39px,rgba(196,154,42,0.05) 40px);
-        }
-
-        .trust-bar {
-          background:#0D1F3C; padding:26px 24px;
-          display:flex; align-items:center; justify-content:center;
-          gap:clamp(20px,5vw,60px); flex-wrap:wrap;
-        }
-        .trust-item {
-          display:flex; align-items:center; gap:10px;
-          color:rgba(255,255,255,0.72); font-size:13px; letter-spacing:0.5px;
-          font-family:'Source Sans 3',sans-serif;
-        }
-
-        .stat-divider {
-          border-top:1px solid rgba(196,154,42,0.18);
-          padding-top:28px; margin-top:36px;
-          display:flex; gap:28px;
-        }
-
-        @media (max-width:900px) {
-          .hero-grid { flex-direction:column !important; }
-          .hero-left  { max-width:100% !important; align-items:center !important; text-align:center !important; }
-          .three-wrap { min-height:360px !important; }
-        }
-      `}</style>
-
-      {/* Navbar */}
-      <Navbar />
-
-      {/* ── Hero Section ── */}
-      <section
-        className="pattern-bg"
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          padding: "90px 5% 60px",
-          position: "relative",
-          background: T.white,
-          overflow: "hidden",
-        }}
-      >
-        {/* Watermark */}
-        <div
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%,-50%)",
-            fontSize: "clamp(80px,16vw,200px)",
-            fontFamily: "'Cormorant Garamond',serif",
-            fontWeight: 700,
-            color: T.navy,
-            opacity: 0.025,
-            userSelect: "none",
-            whiteSpace: "nowrap",
-            pointerEvents: "none",
-            letterSpacing: "-4px",
-          }}
-        >
-          LeafLine
+const ProjectsArt = () => (
+  <div className="grid h-full grid-cols-3 gap-2 text-[11px]">
+    {[["To do", 2], ["Doing", 1], ["Done", 3]].map(([name, n]) => (
+      <div key={name as string} className="rounded-lg border border-white/10 bg-black/40 p-2">
+        <p className="mb-2 text-white/60">{name}</p>
+        <div className="space-y-1.5">
+          {Array.from({ length: n as number }).map((_, i) => (
+            <div key={i} className="h-5 rounded bg-white/10" style={name === "Doing" ? { background: `${ACCENT}55` } : undefined} />
+          ))}
         </div>
+      </div>
+    ))}
+  </div>
+);
 
-        {/* Two-column grid */}
-        <div
-          className="hero-grid"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 64,
-            maxWidth: 1300,
-            width: "100%",
-            margin: "0 auto",
-            position: "relative",
-            zIndex: 1,
-          }}
-        >
-          {/* ── LEFT column: original text ── */}
-          <motion.div
-            className="hero-left"
-            initial={{ opacity: 0, x: -28 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.9, ease: "easeOut" }}
-            style={{
-              flex: "0 0 auto",
-              maxWidth: 500,
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            {/* Crest */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2, duration: 0.6 }}
-              style={{ marginBottom: 20 }}
-            >
-              <Crest />
-            </motion.div>
-
-            {/* Badge */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.35, duration: 0.6 }}
-              style={{ marginBottom: 18 }}
-            >
-              <span className="hero-badge">
-                <span
-                  style={{
-                    width: 5,
-                    height: 5,
-                    borderRadius: "50%",
-                    background: T.gold,
-                    display: "inline-block",
-                  }}
-                />
-                Your Gateway to Academic Excellence
-              </span>
-            </motion.div>
-
-            {/* Headline */}
-            <motion.h1
-              className="leafline-hero"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.45, duration: 0.7 }}
-              style={{
-                fontSize: "clamp(36px,4vw,62px)",
-                fontWeight: 700,
-                lineHeight: 1.1,
-                color: T.navy,
-                marginBottom: 14,
-                letterSpacing: "-0.5px",
-              }}
-            >
-              Read.{" "}
-              <span style={{ color: T.gold, fontStyle: "italic" }}>Study.</span>{" "}
-              Grow with{" "}
-              <span
-                style={{
-                  color: T.navyMid,
-                  borderBottom: `3px solid ${T.gold}`,
-                  paddingBottom: 2,
-                }}
-              >
-                LeafLine
-              </span>
-            </motion.h1>
-
-            {/* Divider */}
-            <motion.div
-              initial={{ opacity: 0, scaleX: 0 }}
-              animate={{ opacity: 1, scaleX: 1 }}
-              transition={{ delay: 0.6, duration: 0.5 }}
-              style={{ margin: "18px 0", transformOrigin: "left" }}
-            >
-              <Divider />
-            </motion.div>
-
-            {/* Sub copy */}
-            <motion.p
-              className="leafline-body"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.7, duration: 0.6 }}
-              style={{
-                fontSize: "clamp(15px,1.6vw,17px)",
-                color: T.slate,
-                lineHeight: 1.8,
-                marginBottom: 34,
-                fontWeight: 300,
-              }}
-            >
-              LeafLine is your personal digital study hub. Access thousands of
-              curated study materials, read scholarly texts, and organise your
-              academic journey with precision and clarity.
-            </motion.p>
-
-            {/* CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.82, duration: 0.5 }}
-              style={{ display: "flex", gap: 14, flexWrap: "wrap" }}
-            >
-              <Link to="/auth/signup" className="cta-primary">
-                Begin Your Journey
-              </Link>
-              <Link to="/explore" className="cta-secondary">
-                Explore Library
-              </Link>
-            </motion.div>
-
-            {/* Mini stats */}
-            <motion.div
-              className="stat-divider"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.0, duration: 0.6 }}
-            >
-              {[
-                { num: "50+", label: "Universities" },
-                { num: "10K+", label: "Academic Texts" },
-                { num: "120K+", label: "Students" },
-              ].map((s, i) => (
-                <div key={i}>
-                  <div
-                    className="leafline-hero"
-                    style={{
-                      fontSize: 28,
-                      fontWeight: 700,
-                      color: T.navyMid,
-                      lineHeight: 1,
-                    }}
-                  >
-                    {s.num}
-                  </div>
-                  <div
-                    className="leafline-body"
-                    style={{
-                      fontSize: 11,
-                      color: T.muted,
-                      letterSpacing: 1,
-                      textTransform: "uppercase",
-                      marginTop: 3,
-                    }}
-                  >
-                    {s.label}
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-          </motion.div>
-
-          {/* ── RIGHT column: 3-D canvas ── */}
-          <motion.div
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3, duration: 1.0, ease: "easeOut" }}
-            style={{ flex: 1, position: "relative", minHeight: 520 }}
-          >
-            <div className="three-wrap">
-              {/* floating info chips */}
-              <div className="chip cf1" style={{ top: "4%", right: "-2%" }}>
-                <div className="chip-icon">📚</div>
-                <div>
-                  <div className="chip-title">10,000+ Resources</div>
-                  <div className="chip-sub">Curated academic texts</div>
-                </div>
-              </div>
-
-              <div className="chip cf2" style={{ bottom: "16%", right: "-3%" }}>
-                <div className="chip-icon">🎓</div>
-                <div>
-                  <div className="chip-title">50+ Universities</div>
-                  <div className="chip-sub">Institutional trust</div>
-                </div>
-              </div>
-
-              <div className="chip cf3" style={{ top: "38%", left: "-2%" }}>
-                <div className="chip-icon">⭐</div>
-                <div>
-                  <div className="chip-title">Peer-Reviewed</div>
-                  <div className="chip-sub">Quality guaranteed</div>
-                </div>
-              </div>
-
-              <ThreeScene />
-            </div>
-          </motion.div>
+const EventsArt = () => (
+  <div className="flex h-full flex-col justify-center gap-3">
+    {[["Dec", "18", "Exam prep session", "Free"], ["Dec", "20", "Study group meetup", "Free"]].map(([m, d, t, price]) => (
+      <div key={t} className="flex items-center gap-3 rounded-lg border border-white/10 bg-black/40 p-2.5">
+        <div className="rounded-md border border-white/15 px-2.5 py-1 text-center leading-tight">
+          <p className="text-[10px]" style={{ color: ACCENT }}>{m}</p>
+          <p className="text-base font-semibold text-white">{d}</p>
         </div>
+        <p className="flex-1 truncate text-xs text-white/80">{t}</p>
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/70">{price}</span>
+      </div>
+    ))}
+  </div>
+);
 
-        {/* Scroll nudge */}
-        <motion.div
-          animate={{ y: [0, 8, 0] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          style={{
-            marginTop: 52,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 6,
-            opacity: 0.38,
-            position: "relative",
-            zIndex: 1,
-          }}
-        >
-          <span
-            className="leafline-body"
-            style={{
-              fontSize: 11,
-              letterSpacing: 2,
-              textTransform: "uppercase",
-              color: T.navy,
-            }}
-          >
-            Scroll
-          </span>
-          <svg width="16" height="24" viewBox="0 0 16 24" fill="none">
-            <path
-              d="M8 0 L8 20 M2 14 L8 20 L14 14"
-              stroke={T.navy}
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </motion.div>
-      </section>
+const AiArt = () => (
+  <div className="flex h-full flex-col justify-center gap-2 text-xs">
+    <p className="ml-auto max-w-[85%] rounded-lg bg-white/10 px-3 py-2 text-white">Quiz me on chapter 3</p>
+    <p className="max-w-[90%] rounded-lg px-3 py-2 text-white" style={{ background: `${ACCENT}33` }}>Here are 5 questions from this file. Ready?</p>
+  </div>
+);
 
-      {/* Trust Bar */}
-      <motion.section
-        className="trust-bar"
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.7 }}
-      >
-        {[
-          "Trusted by 50+ Universities",
-          "10,000+ Academic Texts",
-          "Peer-Reviewed Resources",
-          "Secure & Private",
-          "24 / 7 Access",
-        ].map((label, i) => (
-          <div key={i} className="trust-item">
-            <span style={{ color: T.gold, fontSize: 14 }}>✦</span>
-            {label}
+const categories = ["Study materials", "Past questions", "Textbooks", "Lecture slides", "Assignments"];
+
+const bento = [
+  { span: "md:col-span-3", title: "Notes inside subjects", text: "Every note lives under the course it belongs to, so revision starts in one place.", art: <NotesArt />, h: "h-52" },
+  { span: "md:col-span-3", title: "A shared library", text: "Browse, preview and download past questions, textbooks and slides shared by students.", art: <LibraryArt />, h: "h-52" },
+  { span: "md:col-span-2", title: "Projects with a board", text: "Plan group work with tasks, teammates and a Kanban board.", art: <ProjectsArt />, h: "h-44" },
+  { span: "md:col-span-2", title: "Campus events", text: "Find events, RSVP, and get reminders before they start.", art: <EventsArt />, h: "h-44" },
+  { span: "md:col-span-2", title: "Ask the library", text: "Ask questions about a resource or turn it into a quiz.", art: <AiArt />, h: "h-44" },
+];
+
+const steps = [
+  { title: "Add your subjects", text: "Create a subject for each course you take this semester." },
+  { title: "Write notes under them", text: "Capture lectures with the editor, with headings, lists and images." },
+  { title: "Find what you are missing", text: "Search the library for past questions and slides, or ask the AI about a file." },
+  { title: "Plan with your team", text: "Start a project, assign tasks and keep deadlines on the board." },
+];
+
+const libraryPoints = [
+  "Preview a PDF before you download it",
+  "Bookmark resources and find them again",
+  "Upload and share your own materials",
+  "Uploads are reviewed automatically before they go public",
+];
+
+const faqs = [
+  { q: "Is LeafLine free?", a: "Yes. The free plan includes up to 5 projects." },
+  { q: "Who adds files to the library?", a: "Students upload them. Each upload is checked automatically before it appears, and you can report anything that looks wrong." },
+  { q: "What can the AI do?", a: "Open a library resource and ask questions about it, or generate a quiz from it." },
+  { q: "Does it work on my phone?", a: "Yes. LeafLine runs in your browser and the layout adapts to small screens." },
+];
+
+const Home = () => (
+  <div className="min-h-screen bg-black font-['Hanken_Grotesk',sans-serif] text-white antialiased">
+    <style>{`
+      @keyframes ll-flow { to { stroke-dashoffset: -436; } }
+      @keyframes ll-pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.7); opacity: .25; } }
+      .ll-flow { animation: ll-flow 5s linear infinite; }
+      .ll-pulse { transform-box: fill-box; transform-origin: center; animation: ll-pulse 3s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { .ll-flow, .ll-pulse { animation: none; } }
+    `}</style>
+    <Navbar />
+
+    {/* Hero */}
+    <section className="relative flex min-h-screen flex-col justify-end overflow-hidden px-6 pb-16 pt-32 md:pb-20">
+      <HeroField />
+      <div className="relative mx-auto flex w-full max-w-[1280px] flex-col justify-between gap-12 md:flex-row md:items-end">
+        <div className="max-w-xl">
+          <h1 className="text-[clamp(3rem,7.5vw,6rem)] font-medium leading-[0.95] tracking-[-0.045em]">
+            The study hub for students.
+          </h1>
+          <p className="mt-6 max-w-md text-base leading-relaxed text-white/60">
+            Notes, past questions, group projects and campus events in one account.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link to="/auth/signup" className="rounded-lg bg-white px-5 py-3 text-sm font-medium text-black transition-colors hover:bg-[#f3c4f7]">
+              Get started
+            </Link>
+            <Link to="/auth/login" className="rounded-lg border border-white/20 px-5 py-3 text-sm text-white transition-colors hover:border-white/50">
+              Log in
+            </Link>
           </div>
-        ))}
-      </motion.section>
+        </div>
+        <div className="md:text-right">
+          <p className="text-xs text-white/45">What is inside LeafLine</p>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3 md:justify-end">
+            {inside.map(({ icon: Icon, label }) => (
+              <li key={label} className="flex items-center gap-2 text-sm text-white/80">
+                <Icon className="h-4 w-4" style={{ color: ACCENT }} />
+                {label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
 
-      <CategoriesSection />
-      <FeatureSection />
-      <Stats />
-      <TestimonialCarousel />
-      <Footer />
-    </div>
-  );
-};
+    {/* Features */}
+    <section id="features" className="mx-auto max-w-[1280px] scroll-mt-16 border-x border-t border-white/10">
+      <h2 className="px-6 py-14 text-3xl font-light tracking-tight md:px-10 md:text-4xl">
+        Everything you need to study and finish.
+      </h2>
+      <div className="grid gap-px border-t border-white/10 bg-white/10 md:grid-cols-6">
+        {bento.map((f) => (
+          <article key={f.title} className={`group relative flex flex-col bg-black p-6 transition-colors hover:bg-[#12071a] md:p-8 ${f.span}`}>
+            <div className={`mb-6 ${f.h}`}>{f.art}</div>
+            <h3 className="text-lg font-medium">{f.title}</h3>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/55">{f.text}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    {/* Library spotlight */}
+    <section className="mx-auto grid max-w-[1280px] items-center gap-12 border-x border-t border-white/10 px-6 py-20 md:grid-cols-2 md:px-10">
+      <div>
+        <h2 className="text-3xl font-light tracking-tight md:text-4xl">Stop hunting for past questions.</h2>
+        <p className="mt-4 max-w-md text-white/55">The library collects what students share, sorted by type, so you find it in a search.</p>
+        <ul className="mt-8 space-y-3">
+          {libraryPoints.map((t) => (
+            <li key={t} className="flex gap-3 text-sm text-white/80">
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: ACCENT }} />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+        <LibraryArt />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {categories.map((c, i) => (
+            <span key={c} className="rounded-full border px-3 py-1 text-xs" style={i === 1 ? { borderColor: ACCENT, color: ACCENT } : { borderColor: "rgba(255,255,255,.12)", color: "rgba(255,255,255,.6)" }}>
+              {c}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    {/* How it works */}
+    <section className="mx-auto max-w-[1280px] border-x border-t border-white/10">
+      <h2 className="px-6 py-14 text-3xl font-light tracking-tight md:px-10 md:text-4xl">Up and running in four steps.</h2>
+      <ol className="grid border-t border-white/10 md:grid-cols-4">
+        {steps.map((st, i) => (
+          <li key={st.title} className="border-b border-white/10 p-8 md:border-b-0 md:border-r md:last:border-r-0">
+            <span className="text-sm font-medium" style={{ color: ACCENT }}>{i + 1}</span>
+            <h3 className="mt-6 text-lg font-medium">{st.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-white/55">{st.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    {/* FAQ */}
+    <section className="mx-auto grid max-w-[1280px] gap-10 border-x border-t border-white/10 px-6 py-20 md:grid-cols-[1fr_2fr] md:px-10">
+      <h2 className="text-3xl font-light tracking-tight md:text-4xl">Questions</h2>
+      <div className="divide-y divide-white/10 border-y border-white/10">
+        {faqs.map((f) => (
+          <details key={f.q} className="group py-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-base font-medium">
+              {f.q}
+              <span className="text-xl text-white/40 transition-transform group-open:rotate-45">+</span>
+            </summary>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/55">{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+
+    {/* Closing call to action */}
+    <section className="mx-auto max-w-[1280px] border-x border-t border-white/10 px-6 py-28 text-center md:px-10">
+      <h2 className="mx-auto max-w-2xl text-[clamp(2rem,4.5vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.035em]">
+        Add your first subject and start taking notes.
+      </h2>
+      <Link to="/auth/signup" className="mt-8 inline-block rounded-lg bg-white px-6 py-3 text-sm font-medium text-black transition-colors hover:bg-[#f3c4f7]">
+        Create a free account
+      </Link>
+    </section>
+
+    <Footer />
+  </div>
+);
 
 export default Home;

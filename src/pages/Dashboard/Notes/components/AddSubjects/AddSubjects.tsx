@@ -114,7 +114,7 @@ const AddSubjectModal = ({ onSuccess }: AddSubjectModalProps) => {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 cursor-pointer! text-white text-sm font-semibold transition-colors"
+        className="flex items-center gap-2 px-4 py-2.5 rounded-sm bg-purple-600 hover:bg-purple-700 cursor-pointer! text-white! text-sm font-semibold transition-colors"
       >
         <Plus className="w-4 h-4 " />
         Add Subject
@@ -235,7 +235,7 @@ const AddSubjectModal = ({ onSuccess }: AddSubjectModalProps) => {
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-sm bg-purple-600 hover:bg-purple-700 text-white! text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isPending ? (
                       <>

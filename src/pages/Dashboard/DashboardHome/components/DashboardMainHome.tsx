@@ -4,11 +4,11 @@ import { CalendarDays, MapPin, NotepadText, Users } from "lucide-react";
 import { Skeleton } from "../../../../components/ui/skeleton";
 import { getSubjects } from "../../Notes/api/subject.api";
 import { getNotesBySubject } from "../../Notes/NotesFiles/api/notesFlies.api";
-import { getAllEventsApi } from "../../Events/apis/eventsApi";
 import { getProjectsApi } from "../../projects/api/Project";
 import type { Subject } from "../../Notes/types/Note";
 import type { Note } from "../../Notes/NotesFiles/interface/notes";
 import { useCurrentUser } from "../hooks/Usecurrentuser";
+import { getEventsApi } from "../../Events/apis/eventsApi";
 
 interface RecentNote {
   subject: Subject;
@@ -63,7 +63,7 @@ export default function DashboardMainHome() {
 
   const { data: eventsRes, isLoading: eventsLoading } = useQuery({
     queryKey: ["overviewUpcomingEvents"],
-    queryFn: () => getAllEventsApi("status=upcoming&limit=3&sort=date"),
+    queryFn: () => getEventsApi({ status: "upcoming", limit: 3, sort: "date" }),
   });
 
   const { data: projectsRes, isLoading: projectsLoading } = useQuery({

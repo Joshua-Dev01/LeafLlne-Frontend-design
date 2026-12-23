@@ -210,8 +210,8 @@ export const PrimaryButton = ({
   <button
     {...props}
     className={cn(
-      "inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg text-sm font-medium cursor-pointer",
-      "bg-[#4b0082] hover:bg-[#5d1a8e] dark:bg-[#9d4edd] dark:hover:bg-[#b06ae8] text-white transition",
+      "inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xs text-sm font-medium cursor-pointer",
+      "bg-[#4b0082] hover:bg-[#5d1a8e] dark:bg-[#9d4edd] dark:hover:bg-[#b06ae8] text-white! transition",
       "disabled:opacity-50 disabled:pointer-events-none",
       className,
     )}

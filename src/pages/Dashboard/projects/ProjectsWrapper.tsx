@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowUpDown,
@@ -68,16 +68,37 @@ const iconBtn =
 
 const ProjectsWrapper = () => {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("all");
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [status, setStatus] = useState<ListParams["status"]>("");
-  const [deadline, setDeadline] = useState<ListParams["deadline"]>("");
-  const [sort, setSort] = useState<NonNullable<ListParams["sort"]>>("recent");
-  const [page, setPage] = useState(1);
+  // Tab, filters, sort and page live in the URL so Back works and views can be shared
+  const [sp, setSp] = useSearchParams();
+  const update = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(sp);
+    Object.entries(patch).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
+    setSp(next, { replace: true });
+  };
+
+  const tab = (sp.get("tab") as Tab) || "all";
+  const category = sp.get("category") ?? "";
+  const status = (sp.get("status") ?? "") as ListParams["status"];
+  const deadline = (sp.get("deadline") ?? "") as ListParams["deadline"];
+  const sort = (sp.get("sort") ?? "recent") as NonNullable<ListParams["sort"]>;
+  const page = Number(sp.get("page")) || 1;
+
+  const setTab = (v: Tab) => update({ tab: v === "all" ? "" : v, page: "" });
+  const setCategory = (v: string) => update({ category: v, page: "" });
+  const setStatus = (v: ListParams["status"]) => update({ status: v ?? "", page: "" });
+  const setDeadline = (v: ListParams["deadline"]) => update({ deadline: v ?? "", page: "" });
+  const setSort = (v: NonNullable<ListParams["sort"]>) => update({ sort: v === "recent" ? "" : v, page: "" });
+  const setPage = (p: number) => update({ page: p <= 1 ? "" : String(p) });
+
+  const [search, setSearch] = useState(sp.get("q") ?? "");
   const [creating, setCreating] = useState(false);
 
   const q = useDebounced(search.trim());
+  useEffect(() => {
+    if ((sp.get("q") ?? "") !== q) update({ q, page: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
   const params: ListParams = { tab, q, category, status, deadline, sort, page, limit: 9 };
   const list = useProjects(params);
   const summary = useProjectSummary();
@@ -85,18 +106,13 @@ const ProjectsWrapper = () => {
 
   const restoringId: string | null = restore.isPending ? ((restore.variables as string) ?? null) : null;
 
-  const reset = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
-    setPage(1);
-  };
+  // The setters above already reset the page; kept so the JSX below stays unchanged
+  const reset = <T,>(set: (v: T) => void) => set;
 
   const hasFilters = !!(q || category || status || deadline);
   const clearFilters = () => {
     setSearch("");
-    setCategory("");
-    setStatus("");
-    setDeadline("");
-    setPage(1);
+    update({ q: "", category: "", status: "", deadline: "", page: "" });
   };
 
   const activeFilters = [category, status, deadline].filter(Boolean).length;
@@ -142,7 +158,7 @@ const ProjectsWrapper = () => {
             Organise coursework, track milestones and coordinate group deliverables, all in one place.
           </p>
         </div>
-        <PrimaryButton onClick={startCreate} className="h-11 px-5 shadow-lg shadow-violet-500/20">
+        <PrimaryButton onClick={startCreate} className="h-11 px-5 ">
           <Plus className="w-4 h-4" /> Create project
         </PrimaryButton>
       </header>
