@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { NotebookPen, Library, KanbanSquare, CalendarDays, Sparkles } from "lucide-react";
 import Navbar from "../../components/Navbar/Navbar";
@@ -174,6 +175,61 @@ const faqs = [
   { q: "Does it work on my phone?", a: "Yes. LeafLine runs in your browser and the layout adapts to small screens." },
 ];
 
+/* ── Product preview: real screenshots of the app ── */
+const shots = [
+  { id: "library", label: "Library", src: "/screens/library.webp", w: 1366, h: 634, url: "leafline.app/dashboard/library", alt: "The LeafLine library with category cards and popular resources", caption: "Search past questions, slides and textbooks, then save what you need." },
+  { id: "projects", label: "Projects", src: "/screens/projects.webp", w: 1366, h: 598, url: "leafline.app/dashboard/projects", alt: "The LeafLine projects page with progress cards and a project table", caption: "Track tasks, deadlines and teammates for every project." },
+];
+
+const ProductPreview = () => {
+  const [active, setActive] = useState(shots[0].id);
+  const current = shots.find((x) => x.id === active)!;
+  return (
+    <section className="mx-auto max-w-[1280px] border-x border-t border-white/10 px-6 py-16 md:px-10">
+      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <h2 className="text-3xl font-light tracking-tight md:text-4xl">See it in action.</h2>
+        <div role="tablist" aria-label="App screens" className="flex gap-1 rounded-lg border border-white/10 p-1">
+          {shots.map((x) => (
+            <button
+              key={x.id}
+              role="tab"
+              aria-selected={active === x.id}
+              onClick={() => setActive(x.id)}
+              className={`rounded-md px-4 py-1.5 text-sm transition-colors !cursor-pointer ${active === x.id ? "!bg-white !text-black" : "!text-white/60 !hover:text-white"}`}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative mt-10">
+        <div className="pointer-events-none absolute -top-10 left-1/2 h-56 w-3/4 -translate-x-1/2 rounded-full bg-[#e55bf0]/25 blur-3xl" aria-hidden="true" />
+        <div className="relative overflow-hidden rounded-xl border border-white/15 bg-[#0a0a0a] shadow-2xl">
+          <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+            <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+            <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+            <span className="mx-auto rounded-md bg-white/[0.05] px-3 py-0.5 text-xs text-white/40">{current.url}</span>
+          </div>
+          {shots.map((x) => (
+            <img
+              key={x.id}
+              src={x.src}
+              alt={x.alt}
+              width={x.w}
+              height={x.h}
+              loading="lazy"
+              className={`h-auto w-full ${active === x.id ? "block" : "hidden"}`}
+            />
+          ))}
+        </div>
+      </div>
+      <p className="mt-6 text-center text-sm text-white/55">{current.caption}</p>
+    </section>
+  );
+};
+
 const Home = () => (
   <div className="min-h-screen bg-black font-['Hanken_Grotesk',sans-serif] text-white antialiased">
     <style>{`
@@ -218,6 +274,8 @@ const Home = () => (
         </div>
       </div>
     </section>
+
+    <ProductPreview />
 
     {/* Features */}
     <section id="features" className="mx-auto max-w-[1280px] scroll-mt-16 border-x border-t border-white/10">

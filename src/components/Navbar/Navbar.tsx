@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Leaf, Menu, X } from "lucide-react";
+import LanguageMenu from "./LanguageMenu";
 
 const links = [
   { label: "Features", to: "/#features", external: true },
@@ -52,27 +53,24 @@ const Navbar = () => {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
-          <Link to="/auth/login" className="rounded-lg px-4 py-2 text-sm text-white/70 hover:text-white">
-            Log in
-          </Link>
+        <div className="flex items-center gap-3">
+          <LanguageMenu />
           <Link
-            to="/auth/signup"
-            className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-[#f3c4f7]"
+            to="/dashboard"
+            className="hidden rounded-lg bg-white px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-[#f3c4f7] md:inline-flex"
           >
-            Get started
+            Dashboard
           </Link>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="text-white md:hidden"
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+          >
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="text-white md:hidden"
-          aria-label={open ? "Close menu" : "Open menu"}
-          aria-expanded={open}
-        >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
       </div>
 
       {open && (
@@ -84,14 +82,9 @@ const Navbar = () => {
               </a>
             ))}
           </div>
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <Link to="/auth/login" className="rounded-lg border border-white/15 py-2.5 text-center text-sm text-white">
-              Log in
-            </Link>
-            <Link to="/auth/signup" className="rounded-lg bg-white py-2.5 text-center text-sm font-medium text-black">
-              Get started
-            </Link>
-          </div>
+          <Link to="/dashboard" className="mt-6 block rounded-lg bg-white py-2.5 text-center text-sm font-medium text-black">
+            Dashboard
+          </Link>
         </div>
       )}
     </header>
