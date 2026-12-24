@@ -25,7 +25,8 @@ export const ModalShell = ({
 }) => {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) =>
+      e.key === "Escape" && !e.defaultPrevented && onClose();
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -64,7 +65,7 @@ export const CloseButton = ({ onClick }: { onClick: () => void }) => (
     type="button"
     onClick={onClick}
     aria-label="Close"
-    className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-neutral-500 hover:bg-neutral-100 dark:hover:bg-[#262525] transition cursor-pointer"
+    className="shrink-0 w-8 h-8 rounded-md flex items-center justify-center text-neutral-500 hover:bg-neutral-100 dark:hover:bg-[#262525] transition cursor-pointer"
   >
     <X className="w-4 h-4" />
   </button>
@@ -131,13 +132,21 @@ export const Pagination = ({
     "bg-white dark:bg-[#111111] hover:bg-neutral-50 dark:hover:bg-[#1a1a1a] disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer";
   return (
     <div className="flex items-center justify-center gap-3 pt-6">
-      <button className={btn} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+      <button
+        className={btn}
+        disabled={page <= 1}
+        onClick={() => onChange(page - 1)}
+      >
         <ChevronLeft className="w-4 h-4" /> Prev
       </button>
       <span className="text-sm text-neutral-500">
         Page {page} of {totalPages}
       </span>
-      <button className={btn} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+      <button
+        className={btn}
+        disabled={page >= totalPages}
+        onClick={() => onChange(page + 1)}
+      >
         Next <ChevronRight className="w-4 h-4" />
       </button>
     </div>

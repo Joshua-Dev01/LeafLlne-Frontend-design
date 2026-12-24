@@ -15,7 +15,10 @@ import {
   type EventFormValues,
   type EventItem,
 } from "../types/eventTypes";
-import { MODE_META, toIso, toLocalInput } from "../utils/eventUtils";
+import { CATEGORY_META,
+  MODE_META, toIso, toLocalInput } from "../utils/eventUtils";
+
+import { EventSelect } from "./EventSelect";
 
 const MAX_IMAGE = 5 * 1024 * 1024;
 const dtField = cn(fieldClass, "dark:[color-scheme:dark]");
@@ -212,7 +215,7 @@ const FormBody = ({
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="h-8 px-3 rounded-full bg-white/90 text-xs font-medium text-neutral-800 inline-flex items-center gap-1.5 cursor-pointer hover:bg-white"
+                    className="h-8 px-3 rounded-md bg-white/90 !text-black text-xs font-medium  inline-flex items-center gap-1.5 cursor-pointer hover:bg-white"
                   >
                     <RefreshCw className="w-3.5 h-3.5" /> Replace
                   </button>
@@ -222,7 +225,7 @@ const FormBody = ({
                       setFile(null);
                       setRemoveImage(true);
                     }}
-                    className="h-8 px-3 rounded-full bg-white/90 text-xs font-medium text-red-600 inline-flex items-center gap-1.5 cursor-pointer hover:bg-white"
+                    className="h-8 px-3 rounded-md bg-white/90 text-xs font-medium !text-red-600 inline-flex items-center gap-1.5 cursor-pointer hover:bg-white"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Remove
                   </button>
@@ -268,19 +271,23 @@ const FormBody = ({
         </Field>
 
         <div className="grid sm:grid-cols-2 gap-4">
-          <Field label="Category">
-            <select
-              className={cn(fieldClass, "cursor-pointer")}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">
+              Category
+            </span>
+            <EventSelect
+              label="Listed under"
               value={v.category}
-              onChange={(e) => set("category", e.target.value as EventFormValues["category"])}
-            >
-              {EVENT_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </Field>
+              onChange={(c) => set("category", c as EventFormValues["category"])}
+              options={EVENT_CATEGORIES.map((c) => ({
+                value: c,
+                label: c,
+                icon: CATEGORY_META[c].icon,
+                tile: CATEGORY_META[c].gradient,
+              }))}
+              className="w-full"
+            />
+          </div>
 
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-neutral-800 dark:text-neutral-200">

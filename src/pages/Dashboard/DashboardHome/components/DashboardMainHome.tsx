@@ -73,8 +73,11 @@ export default function DashboardMainHome() {
 
   const upcomingEvents = eventsRes?.events ?? [];
   const projects = projectsRes?.projects ?? [];
-  const getProjectTasks = (project: { tasks?: Array<{ status?: string }> } | any) =>
-    Array.isArray(project?.tasks) ? project.tasks : [];
+  const getProjectTasks = (project: unknown): Array<{ status?: string }> => {
+    if (!project || typeof project !== "object" || !("tasks" in project)) return [];
+    const tasks = (project as { tasks?: unknown }).tasks;
+    return Array.isArray(tasks) ? (tasks as Array<{ status?: string }>) : [];
+  };
 
   const totalNotesTracked = subjects?.length ?? 0;
   const completedTasks =

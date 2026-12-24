@@ -1,3 +1,4 @@
+import { EventDetailPage } from "../components/EventDetailPage";
 import { EventsPage } from "../components/EventsPage";
 
 const EventRouter = [
@@ -6,8 +7,8 @@ const EventRouter = [
     element: <EventsPage />,
   },
   {
-    path: "events/:eventId", // /dashboard/events/:id  (opens the event; also the notification link)
-    element: <EventsPage />,
+    path: "events/:eventId", // /dashboard/events/:id  (single event; also the notification link)
+    element: <EventDetailPage />,
   },
 ];
 

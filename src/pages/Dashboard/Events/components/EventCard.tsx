@@ -53,7 +53,7 @@ const InterestButton = ({ event, onToggle }: { event: EventItem; onToggle?: (id:
         onToggle(event.id);
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-white/90 backdrop-blur flex items-center justify-center cursor-pointer hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-violet-500"
+      className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-md bg-white/90 backdrop-blur flex items-center justify-center cursor-pointer hover:bg-white transition-colors focus-visible:outline-2 focus-visible:outline-violet-500"
     >
       <Bookmark
         className={cn(

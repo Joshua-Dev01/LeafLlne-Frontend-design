@@ -5,7 +5,7 @@ import SubjectsRouter from "../Notes/router/SubjectsRoutes";
 import SettingsRoutes from "../settings/routes/settingsRoutes";
 import Notifications from "../notifications/Notifications";
 import DashboardMainHome from "../DashboardHome/components/DashboardMainHome";
-import EventsRouter from "../Events/routes/eventsRoutes";
+import EventsRouter from "../Events/routes/eventRoutes";
 import { Analytics } from "../Charts/analytics";
 // import ProjectsWrapper from "../projects/ProjectsWrapper";
 import LibraryRouter from "../Library/routes/libraryRoutes";

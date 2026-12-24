@@ -10,6 +10,7 @@ import {
   type ChipTone,
 } from "../utils/eventUtils";
 import { format } from "date-fns";
+import { EventSelect } from "./EventSelect";
 
 /* ── Cover: photo, or a violet gradient with a big day number ── */
 export const EventCover = ({
@@ -173,7 +174,7 @@ export const TabPill = ({
     onClick={onClick}
     aria-pressed={active}
     className={cn(
-      "h-10 px-4 rounded-full text-sm font-medium inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap",
+      "h-10 px-4 rounded-md text-sm font-medium inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap",
       "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500",
       active
         ? "bg-[#4b0082] text-white dark:bg-[#9d4edd] dark:text-white shadow-sm shadow-violet-900/20"
@@ -184,7 +185,7 @@ export const TabPill = ({
     {count !== undefined && (
       <span
         className={cn(
-          "text-[11px] rounded-full px-1.5 py-0.5 tabular-nums leading-none",
+          "text-[11px] rounded px-1.5 py-0.5 tabular-nums leading-none",
           active
             ? "bg-white/20 text-white"
             : "bg-violet-50 text-[#4b0082] dark:bg-white/10 dark:text-[#d9b8ff]",
@@ -225,26 +226,21 @@ export const EventsPager = ({
   onPageSize: (n: number) => void;
 }) => {
   const btn =
-    "min-w-9 h-9 px-2 rounded-full inline-flex items-center justify-center text-sm cursor-pointer transition-colors " +
+    "min-w-9 h-9 px-2 rounded-md inline-flex items-center justify-center text-sm cursor-pointer transition-colors " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 " +
     "disabled:opacity-40 disabled:pointer-events-none";
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6">
-      <label className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
-        Showing
-        <select
-          value={pageSize}
-          onChange={(e) => onPageSize(Number(e.target.value))}
-          className="h-9 rounded-full px-3 text-sm bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-violet-500/40"
-        >
-          {[8, 12, 24].map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
+      <div className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+        <EventSelect
+          label="Per page"
+          value={String(pageSize)}
+          onChange={(v) => onPageSize(Number(v))}
+          options={[8, 12, 24].map((n) => ({ value: String(n), label: `${n} events` }))}
+          className="min-w-[132px] pl-3"
+        />
         out of {total}
-      </label>
+      </div>
 
       {pages > 1 && (
         <nav className="flex items-center gap-1.5" aria-label="Pagination">

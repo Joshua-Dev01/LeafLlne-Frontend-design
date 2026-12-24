@@ -17,7 +17,6 @@ export const EditEventModal = ({ open, onClose, event }: Props) => {
   const [form, setForm] = useState({
     title: event.title,
     description: event.description,
-    topic: event.topic ?? "",
     date: event.date?.slice(0, 16) ?? "",
     location: event.location ?? "",
     image: null as File | null,
@@ -28,7 +27,6 @@ export const EditEventModal = ({ open, onClose, event }: Props) => {
       setForm({
         title: event.title,
         description: event.description,
-        topic: event.topic ?? "",
         date: event.date?.slice(0, 16) ?? "",
         location: event.location ?? "",
         image: null,
@@ -37,7 +35,15 @@ export const EditEventModal = ({ open, onClose, event }: Props) => {
   }, [open, event]);
 
   const mutation = useMutation({
-    mutationFn: () => updateEventApi(event.id, form),
+    mutationFn: () => {
+      const formData = new FormData();
+      formData.append("title", form.title);
+      formData.append("description", form.description);
+      formData.append("date", form.date);
+      formData.append("location", form.location);
+      if (form.image) formData.append("image", form.image);
+      return updateEventApi(event.id, formData);
+    },
     onSuccess: () => {
       toast.success("Event updated!");
       qc.invalidateQueries({ queryKey: ["events"] });
@@ -71,7 +77,7 @@ export const EditEventModal = ({ open, onClose, event }: Props) => {
       <div className="relative w-full max-w-lg bg-white dark:bg-[#0F1A2E] rounded-2xl shadow-2xl border border-slate-100 dark:border-white/8 overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-white/8">
-          <h3 className="font-bold text-slate-900 dark:text-white text-lg font-['DM_Sans',sans-serif]">
+          <h3 className="font-bold !text-slate-900 !dark:text-white text-lg font-['DM_Sans',sans-serif]">
             Edit Event
           </h3>
           <button
@@ -97,13 +103,6 @@ export const EditEventModal = ({ open, onClose, event }: Props) => {
                 Date & Time
               </label>
               <input type="datetime-local" {...field("date")} className={inputClass} />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-white/40 uppercase tracking-widest mb-1.5 font-['DM_Sans',sans-serif]">
-                Topic
-              </label>
-              <input {...field("topic")} placeholder="Topic" className={inputClass} />
             </div>
 
             <div className="col-span-2">

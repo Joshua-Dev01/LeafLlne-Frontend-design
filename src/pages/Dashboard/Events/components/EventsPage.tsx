@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   CalendarCheck,
   CalendarPlus,
@@ -11,6 +11,10 @@ import {
   Users,
   WifiOff,
   X,
+  ArrowUpDown,
+  CalendarDays,
+  MonitorSmartphone,
+  Shapes,
 } from "lucide-react";
 import { cn } from "../../../../lib/utils";
 import { EmptyBlock, GhostButton, PrimaryButton } from "../../Library/components/LibraryBits";
@@ -29,6 +33,8 @@ import {
   type EventSort,
 } from "../types/eventTypes";
 import {
+  CATEGORY_META,
+  MODE_META,
   MODE_OPTIONS,
   SORT_OPTIONS,
   WHEN_OPTIONS,
@@ -45,20 +51,19 @@ import {
   EventRowSkeleton,
 } from "./EventCard";
 import { EventsPager, TabPill } from "./EventBits";
-import { EventDetailModal } from "./EventDetailModal";
+import { EventSelect } from "./EventSelect";
 import { EventFormModal } from "./EventFormModal";
 
 type Tab = "discover" | "going" | "hosting" | "following" | "past";
 type View = "grid" | "list";
 
 const pill =
-  "h-10 rounded-full px-4 text-sm bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 " +
+  "h-11 rounded-md px-4 text-sm bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 " +
   "text-neutral-800 dark:text-neutral-100 cursor-pointer outline-none transition-colors dark:[color-scheme:dark] " +
   "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 focus-visible:ring-2 focus-visible:ring-violet-500/40";
 
 export const EventsPage = () => {
   const navigate = useNavigate();
-  const { eventId } = useParams<{ eventId?: string }>();
 
   const [tab, setTab] = useState<Tab>("discover");
   const [view, setView] = useState<View>("grid");
@@ -166,7 +171,6 @@ export const EventsPage = () => {
     setPage(1);
   };
   const openEvent = (id: string) => navigate(`/dashboard/events/${id}`);
-  const closeEvent = () => navigate("/dashboard/events");
 
   /* ── Render pieces ── */
   const emptyState = () => {
@@ -348,61 +352,51 @@ export const EventsPage = () => {
           )}
         </div>
 
-        <select
+        <EventSelect
+          label="Category"
+          icon={Shapes}
           value={category}
-          onChange={(e) => resetPage(setCategory)(e.target.value)}
-          className={pill}
-          aria-label="Category"
-        >
-          <option value="">All categories</option>
-          {EVENT_CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          onChange={resetPage(setCategory)}
+          options={[
+            { value: "", label: "All categories", icon: Shapes },
+            ...EVENT_CATEGORIES.map((c) => ({
+              value: c,
+              label: c,
+              icon: CATEGORY_META[c].icon,
+              tile: CATEGORY_META[c].gradient,
+            })),
+          ]}
+        />
 
         {tab !== "past" && (
-          <select
+          <EventSelect
+            label="Date"
+            icon={CalendarDays}
             value={when}
-            onChange={(e) => resetPage(setWhen)(e.target.value)}
-            className={pill}
-            aria-label="Date"
-          >
-            {WHEN_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            onChange={resetPage(setWhen)}
+            options={WHEN_OPTIONS}
+          />
         )}
 
-        <select
+        <EventSelect
+          label="Format"
+          icon={MonitorSmartphone}
           value={mode}
-          onChange={(e) => resetPage(setMode)(e.target.value)}
-          className={pill}
-          aria-label="Format"
-        >
-          {MODE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
+          onChange={resetPage(setMode)}
+          options={MODE_OPTIONS.map((o) => ({
+            ...o,
+            icon: o.value ? MODE_META[o.value as keyof typeof MODE_META].icon : MonitorSmartphone,
+          }))}
+        />
 
         {tab === "discover" && (
-          <select
+          <EventSelect
+            label="Sort by"
+            icon={ArrowUpDown}
             value={sort}
-            onChange={(e) => resetPage(setSort)(e.target.value as EventSort)}
-            className={pill}
-            aria-label="Sort by"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => resetPage(setSort)(v as EventSort)}
+            options={SORT_OPTIONS}
+          />
         )}
 
         {hasFilters && (
@@ -416,7 +410,7 @@ export const EventsPage = () => {
         )}
 
         <div
-          className="ml-auto inline-flex p-1 rounded-full bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800"
+          className="ml-auto inline-flex p-1 rounded-lg bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800"
           role="group"
           aria-label="Layout"
         >
@@ -433,7 +427,7 @@ export const EventsPage = () => {
               aria-pressed={view === v}
               onClick={() => setView(v)}
               className={cn(
-                "w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors",
+                "w-8 h-8 rounded-md flex items-center justify-center cursor-pointer transition-colors",
                 view === v
                   ? "bg-[#4b0082] text-white dark:bg-[#9d4edd]"
                   : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
@@ -463,11 +457,6 @@ export const EventsPage = () => {
       )}
 
       {/* ── Modals ── */}
-      <EventDetailModal
-        eventId={eventId}
-        onClose={closeEvent}
-        onEdit={(event) => setForm({ event })}
-      />
       <EventFormModal
         open={!!form}
         event={form?.event}

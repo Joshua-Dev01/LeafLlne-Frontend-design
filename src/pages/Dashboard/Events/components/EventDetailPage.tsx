@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import {
+  ArrowLeft,
   Bookmark,
   CalendarDays,
   Check,
@@ -20,10 +22,8 @@ import {
 import { toast } from "sonner";
 import { cn } from "../../../../lib/utils";
 import {
-  CloseButton,
   EmptyBlock,
   GhostButton,
-  ModalShell,
   PrimaryButton,
   fieldClass,
 } from "../../Library/components/LibraryBits";
@@ -45,6 +45,11 @@ import {
 import type { EventItem } from "../types/eventTypes";
 import { MODE_META, initialsOf, placeLabel, scheduleLabel } from "../utils/eventUtils";
 import { CapacityMeter, CategoryChip, EventCover, InfoRow, StatusChip } from "./EventBits";
+import { EventFormModal } from "./EventFormModal";
+import { EventDiscussion } from "./EventDiscussion";
+import { Attendees, CoHosts } from "./EventPeople";
+import { Materials, Ratings } from "./EventExtras";
+import { CheckInCard, PhotoRecap } from "./EventAttendance";
 
 /* ── Updates from the hosts ── */
 const UpdatesSection = ({ event }: { event: EventItem }) => {
@@ -148,7 +153,7 @@ const UpdatesSection = ({ event }: { event: EventItem }) => {
                     aria-label="Delete update"
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(u.id)}
-                    className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-neutral-200/70 dark:hover:bg-white/10 cursor-pointer"
+                    className="w-6 h-6 rounded flex items-center justify-center hover:bg-neutral-200/70 dark:hover:bg-white/10 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -182,7 +187,7 @@ const ShareAndCalendar = ({ event }: { event: EventItem }) => {
   };
 
   const chip =
-    "h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer " +
+    "h-9 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer " +
     "border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200 " +
     "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 hover:text-[#4b0082] dark:hover:text-[#d9b8ff] transition-colors";
 
@@ -345,31 +350,27 @@ const HostTools = ({
 /* ── Detail body ── */
 const DetailBody = ({
   event: e,
-  onClose,
+  onDeleted,
   onEdit,
 }: {
   event: EventItem;
-  onClose: () => void;
+  onDeleted: () => void;
   onEdit: (e: EventItem) => void;
 }) => {
   const going = useToggleGoing();
   const interest = useToggleInterest();
-  const organizer = useOrganizer(e.createdBy, !e.viewer.isHost);
+  const organizer = useOrganizer(e.createdBy, true);
   const follow = useToggleFollow(e.createdBy);
 
+  const [panel, setPanel] = useState<"discussion" | "updates" | "people" | "materials" | "ratings" | "photos">("discussion");
   const closed = e.status === "ended" || e.status === "cancelled";
   const ModeIcon = MODE_META[e.mode].icon;
   const busy = going.isPending || interest.isPending;
 
   return (
-    <div className="relative flex-1 min-h-0 flex flex-col">
-      <div className="absolute top-3 right-3 z-10 rounded-full bg-white/90 backdrop-blur">
-        <CloseButton onClick={onClose} />
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
+    <article className="space-y-6">
         {/* Cover */}
-        <div className="relative h-48 sm:h-64 bg-violet-50 dark:bg-white/5">
+        <div className="relative h-56 sm:h-80 rounded-xl overflow-hidden bg-violet-50 dark:bg-white/5">
           <div className={cn("w-full h-full", closed && "grayscale-[0.6] opacity-80")}>
             <EventCover event={e} />
           </div>
@@ -380,13 +381,13 @@ const DetailBody = ({
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6 p-5 sm:p-6">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8">
           {/* Main column */}
           <div className="space-y-6 min-w-0">
             <div className="space-y-3">
-              <h2 className="text-2xl font-semibold leading-tight text-neutral-900 dark:text-white break-words">
+              <h1 className="text-2xl sm:text-3xl font-semibold leading-tight text-neutral-900 dark:text-white break-words">
                 {e.title}
-              </h2>
+              </h1>
 
               <div className="flex items-center gap-3">
                 {organizer.data?.picture ? (
@@ -412,7 +413,7 @@ const DetailBody = ({
                 </div>
                 {!e.viewer.isHost && organizer.data && (
                   <GhostButton
-                    className="h-8 px-3 text-xs rounded-full"
+                    className="h-8 px-3 text-xs rounded-md"
                     aria-pressed={organizer.data.isFollowing}
                     disabled={follow.isPending}
                     onClick={() => follow.mutate(organizer.data.isFollowing)}
@@ -442,11 +443,45 @@ const DetailBody = ({
               </p>
             </section>
 
-            <UpdatesSection event={e} />
+            <section className="space-y-4">
+              <div className="flex gap-6 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800" role="group" aria-label="Event sections">
+                {(
+                  [
+                    "discussion",
+                    "updates",
+                    "materials",
+                    "photos",
+                    ...(e.status === "ended" ? (["ratings"] as const) : []),
+                    ...(e.viewer.isHost ? (["people"] as const) : []),
+                  ] as const
+                ).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={panel === k}
+                    onClick={() => setPanel(k)}
+                    className={cn(
+                      "-mb-px pb-2.5 border-b-2 text-sm font-medium cursor-pointer",
+                      panel === k
+                        ? "border-[#7c3aed] text-[#4b0082] dark:text-[#d9b8ff]"
+                        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
+                    )}
+                  >
+                    {k === "people" ? "Attendees" : k[0].toUpperCase() + k.slice(1)}
+                  </button>
+                ))}
+              </div>
+              {panel === "discussion" && <EventDiscussion eventId={e.id} />}
+              {panel === "updates" && <UpdatesSection event={e} />}
+              {panel === "materials" && <Materials event={e} />}
+              {panel === "ratings" && e.status === "ended" && <Ratings eventId={e.id} />}
+              {panel === "photos" && <PhotoRecap eventId={e.id} />}
+              {panel === "people" && e.viewer.isHost && <Attendees event={e} />}
+            </section>
           </div>
 
           {/* Sidebar */}
-          <aside className="space-y-4 lg:sticky lg:top-0 self-start">
+          <aside className="space-y-4 lg:sticky lg:top-4 self-start">
             <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-4">
               <InfoRow icon={<CalendarDays className="w-4 h-4" />} title="When">
                 {scheduleLabel(e)}
@@ -542,51 +577,63 @@ const DetailBody = ({
               <ShareAndCalendar event={e} />
             </div>
 
-            {e.viewer.isHost && <HostTools event={e} onEdit={onEdit} onDeleted={onClose} />}
+            <CheckInCard event={e} />
+
+            <CoHosts event={e} />
+
+            {e.viewer.isHost && <HostTools event={e} onEdit={onEdit} onDeleted={onDeleted} />}
           </aside>
         </div>
-      </div>
-    </div>
+    </article>
   );
 };
 
-/* ── Modal ── */
-export const EventDetailModal = ({
-  eventId,
-  onClose,
-  onEdit,
-}: {
-  eventId?: string;
-  onClose: () => void;
-  onEdit: (e: EventItem) => void;
-}) => {
+/* ── Page ── */
+export const EventDetailPage = () => {
+  const { eventId } = useParams<{ eventId: string }>();
+  const navigate = useNavigate();
   const query = useEvent(eventId);
+  const [editing, setEditing] = useState<EventItem>();
+  const top = useRef<HTMLDivElement>(null);
+  const back = () => navigate("/dashboard/events");
+
+  useEffect(() => {
+    top.current?.scrollIntoView();
+  }, [eventId]);
 
   return (
-    <ModalShell open={!!eventId} onClose={onClose} className="max-w-5xl">
+    <div ref={top} className="max-w-[1200px] mx-auto space-y-5 pb-10 px-1">
+      <GhostButton className="h-9 px-3 rounded-md" onClick={back}>
+        <ArrowLeft className="w-4 h-4" /> All events
+      </GhostButton>
+
       {query.isLoading && (
-        <div className="p-10 flex flex-col gap-4 motion-safe:animate-pulse" aria-busy="true">
-          <div className="h-48 rounded-xl bg-neutral-200/70 dark:bg-white/10" />
-          <div className="h-6 w-2/3 rounded bg-neutral-200/70 dark:bg-white/10" />
+        <div className="flex flex-col gap-4 motion-safe:animate-pulse" aria-busy="true">
+          <div className="h-56 sm:h-80 rounded-xl bg-neutral-200/70 dark:bg-white/10" />
+          <div className="h-8 w-2/3 rounded bg-neutral-200/70 dark:bg-white/10" />
           <div className="h-4 w-1/3 rounded bg-neutral-200/70 dark:bg-white/10" />
         </div>
       )}
 
       {query.isError && (
-        <div className="p-6">
-          <div className="flex justify-end">
-            <CloseButton onClick={onClose} />
-          </div>
-          <EmptyBlock
-            icon={<CalendarDays className="w-5 h-5" />}
-            title="We couldn’t find this event"
-            text="It may have been deleted, or the link is wrong."
-            action={<GhostButton onClick={onClose}>Back to events</GhostButton>}
-          />
-        </div>
+        <EmptyBlock
+          icon={<CalendarDays className="w-5 h-5" />}
+          title="We couldn’t load this event"
+          text="It may have been deleted, the link is wrong, or your connection dropped."
+          action={<GhostButton onClick={() => query.refetch()}>Try again</GhostButton>}
+        />
       )}
 
-      {query.data && <DetailBody event={query.data} onClose={onClose} onEdit={onEdit} />}
-    </ModalShell>
+      {query.data && (
+        <DetailBody key={query.data.id} event={query.data} onDeleted={back} onEdit={setEditing} />
+      )}
+
+      <EventFormModal
+        open={!!editing}
+        event={editing}
+        onClose={() => setEditing(undefined)}
+        onSaved={() => setEditing(undefined)}
+      />
+    </div>
   );
 };
