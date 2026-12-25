@@ -413,7 +413,7 @@ const DetailBody = ({
                 </div>
                 {!e.viewer.isHost && organizer.data && (
                   <GhostButton
-                    className="h-8 px-3 text-xs rounded-md"
+                    className="h-8 px-3 text-xs rounded-md !text-black !bg-white"
                     aria-pressed={organizer.data.isFollowing}
                     disabled={follow.isPending}
                     onClick={() => follow.mutate(organizer.data.isFollowing)}

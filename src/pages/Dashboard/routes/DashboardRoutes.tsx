@@ -7,6 +7,7 @@ import Notifications from "../notifications/Notifications";
 import DashboardMainHome from "../DashboardHome/components/DashboardMainHome";
 import EventsRouter from "../Events/routes/eventRoutes";
 import { Analytics } from "../Charts/analytics";
+import CommunityRouter from "../Community/routes/communityRoutes";
 // import ProjectsWrapper from "../projects/ProjectsWrapper";
 import LibraryRouter from "../Library/routes/libraryRoutes";
 import ProjectRouter from "../projects/routes/ProjectRoutes";
@@ -36,6 +37,7 @@ const DashboardRoutes = [
       ...ProjectRouter,
       ...SettingsRoutes,
       ...EventsRouter,
+      ...CommunityRouter,
       {
         path: "analytics", // /dashboard/analytics
         element: <Analytics />,
