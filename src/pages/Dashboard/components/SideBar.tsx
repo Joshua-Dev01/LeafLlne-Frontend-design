@@ -1,14 +1,15 @@
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import {
-  ArrowLeft,
-  ArrowRight,
-  ChartSplineIcon,
-  NotepadText,
-  LibrarySquare,
-  Globe,
-  Folder,
-  LayoutGrid,
-} from "lucide-react";
-import { RiCalendarEventFill, RiSettingsLine } from "react-icons/ri";
+  BooksIcon,
+  CalendarDotsIcon,
+  ChartDonutIcon,
+  FolderSimpleIcon,
+  GearSixIcon,
+  UsersThreeIcon,
+  NotePencilIcon,
+  GaugeIcon,
+  type Icon as PhosphorIcon,
+} from "@phosphor-icons/react";
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
 import { motion, AnimatePresence, type Variants } from "framer-motion";
@@ -23,18 +24,18 @@ import { useCurrentUser } from "../DashboardHome/hooks/Usecurrentuser";
 import { useTheme } from "../../../context/theme";
 
 const NAV_ITEMS = [
-  { icon: LayoutGrid, text: "Overview", path: "/" },
-  { icon: NotepadText, text: "Notes", path: "/notes" },
-  { icon: LibrarySquare, text: "Library", path: "/library" },
-  { icon: ChartSplineIcon, text: "Analytics", path: "/analytics" },
-  { icon: Folder, text: "Projects", path: "/projects" },
-  { icon: RiCalendarEventFill, text: "Events", path: "/events" },
-  { icon: Globe, text: "Community", path: "/community" },
+  { icon: GaugeIcon, text: "Overview", path: "/" },
+  { icon: NotePencilIcon, text: "Notes", path: "/notes" },
+  { icon: BooksIcon, text: "Library", path: "/library" },
+  { icon: ChartDonutIcon, text: "Analytics", path: "/analytics" },
+  { icon: FolderSimpleIcon, text: "Projects", path: "/projects" },
+  { icon: CalendarDotsIcon, text: "Events", path: "/events" },
+  { icon: UsersThreeIcon, text: "Community", path: "/community" },
 ];
 
 const sidebarVariants: Variants = {
-  open: { width: "17rem", transition: { duration: 0.35, ease: [0.42, 0, 0.58, 1] } },
-  collapsed: { width: "5.25rem", transition: { duration: 0.35, ease: [0.42, 0, 0.58, 1] } },
+  open: { width: "13.5rem", transition: { duration: 0.35, ease: [0.42, 0, 0.58, 1] } },
+  collapsed: { width: "4.5rem", transition: { duration: 0.35, ease: [0.42, 0, 0.58, 1] } },
 };
 
 const LeaflineSidebar = () => {
@@ -55,7 +56,7 @@ const LeaflineSidebar = () => {
         animate={collapsed ? "collapsed" : "open"}
         className="bg-white dark:bg-[#080808] text-[#171223] dark:text-white h-full
         border-r border-neutral-200 dark:border-[#2e2b30]
-        p-4 flex flex-col"
+        p-3 flex flex-col"
       >
         {/* ===== Wordmark + collapse toggle ===== */}
         <div className={`flex items-center mb-8 ${collapsed ? "justify-center" : "justify-between"}`}>
@@ -116,7 +117,7 @@ const LeaflineSidebar = () => {
         {/* ===== Settings + user footer ===== */}
         <div className="mt-auto pt-3 border-t border-neutral-200 dark:border-[#2e2b30] flex flex-col gap-1.5">
           <SidebarItem
-            icon={RiSettingsLine}
+            icon={GearSixIcon}
             text="Settings"
             path="/settings"
             active={isActive("/settings")}
@@ -165,7 +166,7 @@ const SidebarItem = ({
   active = false,
   collapsed = false,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon: PhosphorIcon;
   text: string;
   path: string;
   active?: boolean;
@@ -175,14 +176,14 @@ const SidebarItem = ({
     <motion.div
       whileHover={{ x: collapsed ? 0 : 2 }}
       whileTap={{ scale: 0.98 }}
-      className={`flex items-center ${collapsed ? "justify-center" : ""} px-3 py-2.5 rounded-xl transition-colors text-[14.5px] font-medium
+      className={`flex items-center ${collapsed ? "justify-center" : ""} px-3 py-2 rounded-lg transition-colors text-[13px] font-medium
       ${
         active
-          ? "bg-violet-100 text-[#150e2b] dark:bg-[#9d4edd] dark:text-white"
+          ? "bg-neutral-200 text-neutral-900 dark:bg-white/10 dark:text-white"
           : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-[#262525] dark:hover:text-white"
       }`}
     >
-      <Icon className={`w-[18px] h-[18px] ${collapsed ? "" : "mr-3"}`} />
+      <Icon weight="duotone" className={`w-5 h-5 shrink-0 ${collapsed ? "" : "mr-3"}`} />
       <AnimatePresence initial={false}>
         {!collapsed && (
           <motion.span

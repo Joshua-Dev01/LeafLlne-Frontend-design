@@ -4,17 +4,11 @@ import {
   CalendarCheck,
   CalendarPlus,
   CalendarX2,
-  LayoutGrid,
-  List,
   Plus,
   Search,
   Users,
   WifiOff,
   X,
-  ArrowUpDown,
-  CalendarDays,
-  MonitorSmartphone,
-  Shapes,
 } from "lucide-react";
 import { cn } from "../../../../lib/utils";
 import { EmptyBlock, GhostButton, PrimaryButton } from "../../Library/components/LibraryBits";
@@ -33,8 +27,6 @@ import {
   type EventSort,
 } from "../types/eventTypes";
 import {
-  CATEGORY_META,
-  MODE_META,
   MODE_OPTIONS,
   SORT_OPTIONS,
   WHEN_OPTIONS,
@@ -50,17 +42,12 @@ import {
   EventRow,
   EventRowSkeleton,
 } from "./EventCard";
-import { EventsPager, TabPill } from "./EventBits";
-import { EventSelect } from "./EventSelect";
+import { EventsPager } from "./EventBits";
+import { EventFilterMenu } from "./EventFilterMenu";
 import { EventFormModal } from "./EventFormModal";
 
 type Tab = "discover" | "going" | "hosting" | "following" | "past";
 type View = "grid" | "list";
-
-const pill =
-  "h-11 rounded-md px-4 text-sm bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 " +
-  "text-neutral-800 dark:text-neutral-100 cursor-pointer outline-none transition-colors dark:[color-scheme:dark] " +
-  "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 focus-visible:ring-2 focus-visible:ring-violet-500/40";
 
 export const EventsPage = () => {
   const navigate = useNavigate();
@@ -301,143 +288,94 @@ export const EventsPage = () => {
         </PrimaryButton>
       </div>
 
-      {/* ── Tabs ── */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Event lists">
-        <TabPill active={tab === "discover"} onClick={() => changeTab("discover")}>
-          Discover
-        </TabPill>
-        <TabPill
-          active={tab === "going"}
-          onClick={() => changeTab("going")}
-          count={going.data ? goingAll.length : undefined}
-        >
-          Going
-        </TabPill>
-        <TabPill
-          active={tab === "hosting"}
-          onClick={() => changeTab("hosting")}
-          count={mine.data ? hostingAll.length : undefined}
-        >
-          Hosting
-        </TabPill>
-        <TabPill active={tab === "following"} onClick={() => changeTab("following")}>
-          Following
-        </TabPill>
-        <TabPill active={tab === "past"} onClick={() => changeTab("past")}>
-          Past
-        </TabPill>
-      </div>
-
       {/* ── Toolbar ── */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative w-full sm:w-72">
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400 pointer-events-none" />
           <input
             value={search}
             onChange={(e) => resetPage(setSearch)(e.target.value)}
             placeholder="Search events, places or hosts"
             aria-label="Search events"
-            className={cn(pill, "w-full pr-10 placeholder:text-neutral-400 cursor-text")}
+            className={cn(
+              "w-full h-16 rounded-md pl-14 pr-11 text-base outline-none border transition-colors placeholder:text-neutral-500",
+              "bg-white dark:bg-[#111111] border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white",
+              "focus:border-[#7c3aed]",
+            )}
           />
-          {search ? (
+          {search && (
             <button
               type="button"
               aria-label="Clear search"
               onClick={() => resetPage(setSearch)("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
-          ) : (
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
           )}
         </div>
 
-        <EventSelect
-          label="Category"
-          icon={Shapes}
-          value={category}
-          onChange={resetPage(setCategory)}
-          options={[
-            { value: "", label: "All categories", icon: Shapes },
-            ...EVENT_CATEGORIES.map((c) => ({
-              value: c,
-              label: c,
-              icon: CATEGORY_META[c].icon,
-              tile: CATEGORY_META[c].gradient,
-            })),
+        <EventFilterMenu
+          onReset={() => {
+            clearFilters();
+            setSort("date");
+            setTab("discover");
+            setView("grid");
+          }}
+          sections={[
+            {
+              label: "Show",
+              value: tab,
+              initial: "discover",
+              onChange: (t) => changeTab(t as Tab),
+              options: [
+                { value: "discover", label: "Discover" },
+                { value: "going", label: going.data ? `Going (${goingAll.length})` : "Going" },
+                { value: "hosting", label: mine.data ? `Hosting (${hostingAll.length})` : "Hosting" },
+                { value: "following", label: "Following" },
+                { value: "past", label: "Past" },
+              ],
+            },
+            {
+              label: "Category",
+              value: category,
+              initial: "",
+              onChange: resetPage(setCategory),
+              options: [{ value: "", label: "All" }, ...EVENT_CATEGORIES.map((c) => ({ value: c, label: c }))],
+            },
+            ...(tab !== "past"
+              ? [{ label: "Date", value: when, initial: "", onChange: resetPage(setWhen), options: WHEN_OPTIONS }]
+              : []),
+            { label: "Format", value: mode, initial: "", onChange: resetPage(setMode), options: MODE_OPTIONS },
+            ...(tab === "discover"
+              ? [{ label: "Sort by", value: sort, initial: "date", onChange: (v: string) => resetPage(setSort)(v as EventSort), options: SORT_OPTIONS }]
+              : []),
+            {
+              label: "Layout",
+              value: view,
+              initial: "grid",
+              onChange: (v: string) => setView(v as View),
+              options: [
+                { value: "grid", label: "Grid" },
+                { value: "list", label: "List" },
+              ],
+            },
           ]}
         />
-
-        {tab !== "past" && (
-          <EventSelect
-            label="Date"
-            icon={CalendarDays}
-            value={when}
-            onChange={resetPage(setWhen)}
-            options={WHEN_OPTIONS}
-          />
-        )}
-
-        <EventSelect
-          label="Format"
-          icon={MonitorSmartphone}
-          value={mode}
-          onChange={resetPage(setMode)}
-          options={MODE_OPTIONS.map((o) => ({
-            ...o,
-            icon: o.value ? MODE_META[o.value as keyof typeof MODE_META].icon : MonitorSmartphone,
-          }))}
-        />
-
-        {tab === "discover" && (
-          <EventSelect
-            label="Sort by"
-            icon={ArrowUpDown}
-            value={sort}
-            onChange={(v) => resetPage(setSort)(v as EventSort)}
-            options={SORT_OPTIONS}
-          />
-        )}
-
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="text-sm font-medium text-[#4b0082] dark:text-[#d9b8ff] hover:underline cursor-pointer px-1"
-          >
-            Clear filters
-          </button>
-        )}
-
-        <div
-          className="ml-auto inline-flex p-1 rounded-lg bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800"
-          role="group"
-          aria-label="Layout"
-        >
-          {(
-            [
-              ["grid", LayoutGrid, "Grid view"],
-              ["list", List, "List view"],
-            ] as const
-          ).map(([v, Icon, label]) => (
-            <button
-              key={v}
-              type="button"
-              aria-label={label}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className={cn(
-                "w-8 h-8 rounded-md flex items-center justify-center cursor-pointer transition-colors",
-                view === v
-                  ? "bg-[#4b0082] text-white dark:bg-[#9d4edd]"
-                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
-              )}
-            >
-              <Icon className="w-4 h-4" />
-            </button>
-          ))}
-        </div>
       </div>
+
+      {(tab !== "discover" || hasFilters) && (
+        <div className="flex items-center gap-3 text-sm">
+          {tab !== "discover" && (
+            <span className="font-medium capitalize text-neutral-600 dark:text-neutral-300">{tab} events</span>
+          )}
+          {hasFilters && (
+            <button type="button" onClick={clearFilters} className="font-medium text-[#4b0082] dark:text-[#d9b8ff] hover:underline cursor-pointer">
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ── List ── */}
       {content()}

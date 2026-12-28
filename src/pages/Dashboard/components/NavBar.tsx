@@ -1,125 +1,97 @@
-import { useState } from "react";
-import { Avatar, Badge } from "antd";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
-  SettingOutlined,
-  UserOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
-import { Bell, HelpCircle, Search, Sun, Moon } from "lucide-react";
-import { Link } from "react-router-dom";
+  BellIcon,
+  CaretUpDownIcon,
+  GearSixIcon,
+  PlusCircleIcon,
+  MoonStarsIcon,
+  SunIcon,
+} from "@phosphor-icons/react";
 import { useTheme } from "../../../context/theme";
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../../../components/ui/dropdown-menu";
-import SearchBar from "../../../components/search/search";
 import LogoutButton from "../../../features/auth/logout/logout";
 import { useNotificationSummary } from "../notifications/hooks/useNotifications";
+import { NotificationDrawer } from "../notifications/components/NotificationDrawer";
 import { useCurrentUser } from "../DashboardHome/hooks/Usecurrentuser";
+
+const round = "relative w-9 h-9 flex items-center justify-center rounded-full cursor-pointer text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 hover:text-neutral-900 dark:hover:text-white";
+
+const Avatar = ({ url, initials, size }: { url: string | null; initials: string; size: string }) =>
+  url ? (
+    <img src={url} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+  ) : (
+    <span className={`${size} shrink-0 rounded-full flex items-center justify-center text-xs font-semibold text-white bg-[#4b0082] dark:bg-[#7c3aed]`}>
+      {initials}
+    </span>
+  );
 
 const Navbar = () => {
   const user = useCurrentUser();
+  const { pathname } = useLocation();
   const { theme, setTheme } = useTheme();
   const isDark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const { data: notificationSummary } = useNotificationSummary();
-  const unreadCount = notificationSummary?.unread ?? 0;
-  const [searchOpen, setSearchOpen] = useState(false);
+  const unread = useNotificationSummary().data?.unread ?? 0;
+  const [open, setOpen] = useState(false);
+  const [notices, setNotices] = useState(false);
+  const closeNotices = useCallback(() => setNotices(false), []);
+  const root = useRef<HTMLDivElement>(null);
+  const workspace = user.loading ? "My workspace" : `${user.name.split(" ")[0]}’s Leafline`;
+  const section = pathname.split("/")[2] ?? "overview";
+
+  // Close the panel when the page changes, on Escape, or on a click outside it.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const outside = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+    };
+  }, []);
 
   return (
-    <div className="w-full py-3 px-4 sm:px-7 flex items-center justify-between gap-4 border-b border-neutral-200 dark:border-[#2e2b30]">
-      {/* Search pill */}
-      <button
-        onClick={() => setSearchOpen(true)}
-        className="flex items-center gap-2 w-full max-w-sm rounded-full border border-neutral-200 dark:border-[#2e2b30]
-        bg-neutral-50 dark:bg-[#1c1b1b] px-4 py-2 text-sm text-neutral-400 hover:border-neutral-300 transition text-left"
-      >
-        <Search className="w-4 h-4 shrink-0" />
-        <span className="truncate">Search notes, projects, or events…</span>
-      </button>
-      {/* Reuses the existing search modal; the pill above is its trigger */}
-      {searchOpen && (
-        <SearchBar open={searchOpen} onOpenChange={setSearchOpen} />
-      )}
-
-
-      <div className="flex items-center gap-4 sm:gap-6 shrink-0">
-        {/* Notifications */}
-        <Link to="notifications">
-          <Badge count={unreadCount} overflowCount={99} size="small">
-            <span className="w-9 h-9 flex items-center justify-center rounded-full border border-neutral-200 dark:border-[#2e2b30] text-neutral-500 hover:text-[#4b0082] dark:hover:text-[#9d4edd] hover:border-violet-200 transition">
-              <Bell className="w-[18px] h-[18px]" />
-            </span>
-          </Badge>
-        </Link>
-
-        {/* Help */}
-        <span className="w-9 h-9 hidden sm:flex items-center justify-center rounded-full border border-neutral-200 dark:border-[#2e2b30] text-neutral-500 hover:text-[#4b0082] dark:hover:text-[#9d4edd] hover:border-violet-200 transition cursor-pointer">
-          <HelpCircle className="w-[18px] h-[18px]" />
-        </span>
-
-        {/* Dark mode toggle */}
-        <button
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-          className="w-9 h-9 flex items-center justify-center rounded-full border border-neutral-200 dark:border-[#2e2b30] text-neutral-500 hover:text-[#4b0082] dark:hover:text-[#9d4edd] hover:border-violet-200 transition cursor-pointer"
-        >
-          {isDark ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+    <div className="w-full py-2 px-4 sm:px-7 flex items-center justify-between gap-4 border-b border-neutral-200 dark:border-[#1f1f1f]">
+      <div ref={root} className="relative flex items-center gap-3 min-w-0 text-sm">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 min-w-0 py-1 cursor-pointer text-neutral-800 dark:text-neutral-200">
+          <Avatar url={user.pictureUrl} initials={user.initials} size="w-8 h-8" />
+          <span className="truncate font-medium">{workspace}</span>
+          <CaretUpDownIcon weight="duotone" className="w-4 h-4 shrink-0 text-neutral-500" />
         </button>
-
-        {/* Avatar Dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            {user.pictureUrl ? (
-              <Avatar src={user.pictureUrl} size="default" style={{ cursor: "pointer" }} />
-            ) : (
-              <Avatar style={{ backgroundColor: isDark ? "#9d4edd" : "#4b0082", cursor: "pointer" }} size="default">
-                {user.initials}
-              </Avatar>
-            )}
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent
-            className="w-56 rounded-md dark:bg-[#1c1b1b] dark:text-white shadow-lg cursor-pointer bg-white text-black dark:border-none"
-            align="end"
-          >
-            <div className="flex items-center gap-3 px-4 py-3 border-b dark:border-[#2e2b30]">
-              <div className="text-sm">
-                <p className="font-semibold text-black dark:text-white">{user.name}</p>
-                <p className="text-gray-500 dark:text-gray-400 text-xs">{user.email}</p>
+        {open && (
+          <div className="absolute left-0 top-full mt-3 z-50 w-72 p-2 space-y-1 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-black shadow-2xl">
+            <div className="flex items-center gap-3 rounded-lg p-2.5 bg-neutral-100 dark:bg-[#141414]">
+              <Avatar url={user.pictureUrl} initials={user.initials} size="w-9 h-9" />
+              <div className="min-w-0 mr-auto">
+                <p className="truncate font-medium text-neutral-900 dark:text-white">{workspace}</p>
+                <p className="truncate text-xs text-neutral-500">{user.email || "Personal account"}</p>
               </div>
+              <span className="text-[10px] font-semibold text-neutral-500">ACTIVE</span>
             </div>
-
-            <DropdownMenuItem className="flex items-center gap-2 dark:focus:bg-[#262525] focus:text-gray-50 cursor-pointer">
-              <UserOutlined />
-              <span>Profile</span>
-            </DropdownMenuItem>
-
-            <Link to="settings">
-              <DropdownMenuItem className="flex items-center gap-2 dark:focus:bg-[#262525] focus:text-gray-50 cursor-pointer">
-                <SettingOutlined />
-                <span>Settings</span>
-              </DropdownMenuItem>
+            <Link to="/dashboard/settings" className="flex items-center gap-3 rounded-lg px-3 py-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/5">
+              <GearSixIcon weight="duotone" className="w-5 h-5" /> Settings
             </Link>
-
-            <DropdownMenuItem className="flex items-center gap-2 dark:focus:bg-[#262525] focus:text-gray-50 cursor-pointer">
-              <PlusOutlined />
-              <span>New Workspace</span>
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator className="dark:bg-[#2e2b30]" />
-
-            <div onClick={(e) => e.stopPropagation()}>
-              <DropdownMenuItem className="p-0">
-                <LogoutButton />
-              </DropdownMenuItem>
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <LogoutButton />
+            <Link to="/dashboard/community?space=explore" className="flex items-center justify-center gap-2 h-11 rounded-lg font-semibold text-white bg-gradient-to-b from-[#7c3aed] to-[#4b0082]">
+              <PlusCircleIcon weight="duotone" className="w-4 h-4" /> Create a space
+            </Link>
+          </div>
+        )}
+        <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
+        <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>
       </div>
+
+      <div className="flex items-center gap-1 shrink-0">
+        <button type="button" onClick={() => setTheme(isDark ? "light" : "dark")} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} className={round}>
+          {isDark ? <SunIcon weight="duotone" className="w-5 h-5" /> : <MoonStarsIcon weight="duotone" className="w-5 h-5" />}
+        </button>
+        <button type="button" onClick={() => setNotices(true)} aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} className={round}>
+          <BellIcon weight="duotone" className="w-5 h-5" />
+          {unread > 0 && <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#d946ef]" />}
+        </button>
+      </div>
+      <NotificationDrawer open={notices} onClose={closeNotices} />
     </div>
   );
 };

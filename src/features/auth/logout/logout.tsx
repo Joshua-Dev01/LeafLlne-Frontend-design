@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { LogOut } from "lucide-react";
+import { SignOutIcon } from "@phosphor-icons/react";
 import { logout } from "../../../utils/logout";
 import {
   AlertDialog,
@@ -39,14 +39,14 @@ const LogoutButton = () => {
           variant="ghost"
           className="flex items-center gap-2 text-red-500 hover:text-red-400 transition-all cursor-pointer hover:bg-gray-300"
         >
-          <LogOut className="w-5 h-5" />
+          <SignOutIcon weight="duotone" className="w-5 h-5" />
           <span>Logout</span>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="sm:max-w-md rounded-2xl bg-gradient-to-b from-[#1a1a27] to-[#101018] text-white border border-gray-700 shadow-2xl shadow-black/60">
         <div className="flex flex-col items-center text-center gap-3">
           <div className="w-14 h-14 flex items-center justify-center rounded-full bg-red-500/20 text-red-500 shadow-inner shadow-red-900">
-            <LogOut className="w-7 h-7" />
+            <SignOutIcon weight="duotone" className="w-7 h-7" />
           </div>
           <AlertDialogHeader>
             <AlertDialogTitle className="text-xl font-bold text-white drop-shadow-lg">
@@ -66,7 +66,7 @@ const LogoutButton = () => {
             onClick={handleLogout}
             className="bg-red-800 hover:bg-red-600 text-white rounded-xl px-4 py-2 shadow-lg  transition-all cursor-pointer"
           >
-            <LogOut className="w-4 h-4 mr-2" />
+            <SignOutIcon weight="duotone" className="w-4 h-4 mr-2" />
             Log Out
           </AlertDialogAction>
         </AlertDialogFooter>

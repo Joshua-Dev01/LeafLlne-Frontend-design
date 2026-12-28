@@ -1,5 +1,5 @@
 // src/pages/Dashboard/components/MobileTopBar.tsx
-import { Menu } from "lucide-react";
+import { ListIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 // import { Avatar } from "antd";
 
@@ -39,7 +39,7 @@ const MobileTopBar = ({ onMenuClick }: Props) => {
           className="w-9 h-9 flex items-center justify-center rounded-full
           text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#262525] transition"
         >
-          <Menu className="w-5 h-5" />
+          <ListIcon weight="duotone" className="w-5 h-5" />
         </button>
 
         {/* <Link to="/dashboard/settings">

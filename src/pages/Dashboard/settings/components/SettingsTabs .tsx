@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React from "react";
+import { useSearchParams } from "react-router-dom";
 import { Tabs, Tab, Box } from "@mui/material";
 import { motion, AnimatePresence } from "framer-motion";
 import NotificationTab from "../../notifications/NotificationTab";
@@ -7,10 +8,13 @@ import SecuritySettings from "../security/Security";
 import ProfileUpdate from "../../../../features/auth/profile/components/ProfileUpdate";
 
 const SettingsTabs = () => {
-  const [activeTab, setActiveTab] = useState(0);
+  // The open tab lives in the URL, so other screens can link straight to it.
+  const [params, setParams] = useSearchParams();
+  const TAB_NAMES = ["profile", "notifications", "security", "appearance"];
+  const activeTab = Math.max(0, TAB_NAMES.indexOf(params.get("tab") ?? "profile"));
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
-    setActiveTab(newValue);
+    setParams({ tab: TAB_NAMES[newValue] }, { replace: true });
   };
 
   return (
