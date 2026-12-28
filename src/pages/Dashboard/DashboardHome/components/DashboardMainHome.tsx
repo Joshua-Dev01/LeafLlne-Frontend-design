@@ -1,6 +1,8 @@
+import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { CalendarDays, MapPin, NotepadText, Users } from "lucide-react";
+import { CalendarDotsIcon, MapPinIcon, NotepadIcon, UsersIcon, BookOpenIcon, FolderIcon } from "@phosphor-icons/react";
 import { Skeleton } from "../../../../components/ui/skeleton";
 import { getSubjects } from "../../Notes/api/subject.api";
 import { getNotesBySubject } from "../../Notes/NotesFiles/api/notesFlies.api";
@@ -8,7 +10,9 @@ import { getProjectsApi } from "../../projects/api/Project";
 import type { Subject } from "../../Notes/types/Note";
 import type { Note } from "../../Notes/NotesFiles/interface/notes";
 import { useCurrentUser } from "../hooks/Usecurrentuser";
+import { useNotificationSummary } from "../../notifications/hooks/useNotifications";
 import { getEventsApi } from "../../Events/apis/eventsApi";
+import { UsersThreeIcon } from "@phosphor-icons/react/dist/ssr";
 
 interface RecentNote {
   subject: Subject;
@@ -27,6 +31,9 @@ const relativeTime = (iso: string) => {
   if (days < 7) return `${days}d ago`;
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
+
+const panel = "rounded-2xl border border-neutral-200 dark:border-[#2e2b30] bg-white dark:bg-[#1c1b1b]";
+const cta = "rounded-lg px-4 py-2 text-sm font-semibold text-white bg-[#9d4edd] hover:bg-[#8b3cc9]";
 
 export default function DashboardMainHome() {
   const user = useCurrentUser();
@@ -79,29 +86,69 @@ export default function DashboardMainHome() {
     return Array.isArray(tasks) ? (tasks as Array<{ status?: string }>) : [];
   };
 
-  const totalNotesTracked = subjects?.length ?? 0;
-  const completedTasks =
-    projects.reduce(
-      (sum, p) => sum + getProjectTasks(p).filter((t: { status?: string }) => t?.status === "completed").length,
-      0
-    ) ?? 0;
+  const reduceMotion = useReducedMotion();
+  const [bannerHidden, setBannerHidden] = useState(false);
+  const unread = useNotificationSummary().data?.unread ?? 0;
+  const stats = [
+    { label: "My subjects", icon: BookOpenIcon, value: subjects?.length, to: "/dashboard/notes" },
+    { label: "My projects", icon: FolderIcon, value: projectsRes?.total, to: "/dashboard/projects" },
+    { label: "Upcoming events", icon: CalendarDotsIcon, value: eventsRes ? upcomingEvents.length : undefined, to: "/dashboard/events" },
+    { label: "Community", icon: UsersThreeIcon, value: unread, to: "/dashboard/notifications" },
+  ];
 
   return (
     <div className="w-full space-y-6">
-      {/* ===== Welcome banner ===== */}
-      <div className="rounded-2xl bg-gradient-to-br from-[#4b0082] to-[#5d1a8e] dark:bg-[#9d4edd] dark:bg-none text-white p-8">
-        <h1 className="text-3xl font-semibold">Welcome back, {user.name.split(" ")[0]}!</h1>
-        <p className="mt-2 text-violet-100 max-w-xl text-sm">
-          You have {upcomingEvents.length} upcoming event{upcomingEvents.length === 1 ? "" : "s"} and{" "}
-          {subjects?.length ?? 0} subject{subjects?.length === 1 ? "" : "s"} on your plate.
-        </p>
-
-        <div className="flex flex-wrap gap-4 mt-6">
-          <StatChip label="Subjects" value={totalNotesTracked} suffix="" />
-          <StatChip label="Completed tasks" value={completedTasks} suffix="" />
-          <StatChip label="Deadlines" value={upcomingEvents.length} suffix="due" />
+      {unread > 0 && !bannerHidden && (
+        <div className={`${panel} flex flex-wrap items-center justify-between gap-3 px-5 py-4`}>
+          <p className="text-sm font-medium text-neutral-900 dark:text-white">
+            You have {unread} unread notification{unread === 1 ? "" : "s"}
+          </p>
+          <div className="flex gap-2">
+            <button onClick={() => setBannerHidden(true)} className="rounded-lg px-4 py-2 text-sm bg-neutral-100 dark:bg-white/5 dark:text-white cursor-pointer">Not now</button>
+            <Link to="/dashboard/notifications" className={cta}>View notifications</Link>
+          </div>
         </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <section className={`${panel} lg:col-span-3 overflow-hidden flex flex-col justify-between`}>
+          <div className="flex items-center justify-between gap-3 p-5">
+            <h1 className="text-xl font-semibold text-neutral-900 dark:text-white">Welcome back, {user.name.split(" ")[0]}!</h1>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 bg-neutral-100 dark:bg-[#2a292b] rounded-t-2xl">
+            {stats.map((st, i) => (
+              <Link key={st.label} to={st.to} className="group relative overflow-hidden p-5 pb-10 hover:bg-black/5 dark:hover:bg-white/5">
+                <motion.span
+                  aria-hidden="true"
+                  initial={reduceMotion ? false : { y: 48, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 160, damping: 14, delay: 0.15 + i * 0.12 }}
+                  className="pointer-events-none absolute right-6 -bottom-10"
+                >
+                  <st.icon weight="fill" className="w-20 h-20 text-neutral-900/10 dark:text-white/10 transition duration-500 ease-out group-hover:text-[#9d4edd]/60 group-focus-visible:text-[#9d4edd]/60 motion-safe:group-hover:-translate-y-4" />
+                </motion.span>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">{st.label}</p>
+                <p className="mt-2 text-2xl font-semibold text-neutral-900 dark:text-white">{st.value ?? "–"}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className={`${panel} lg:col-span-2 p-5`}>
+          <p className="text-2xl leading-snug text-neutral-500">
+            <span className="text-neutral-900 dark:text-white">Share what you know.</span> Add your notes and materials to the library.
+          </p>
+          <Link to="/dashboard/library" className={`${cta} inline-block mt-4`}>Open library</Link>
+        </section>
       </div>
+
+      <section className="rounded-xl bg-[#4b0082] dark:bg-[#5a3170] text-white p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-semibold">Study with people who are building too.</h2>
+          <p className="mt-2 text-sm text-violet-200">Ask questions, share progress and join circles in the community.</p>
+        </div>
+        <Link to="/dashboard/community" className={cta}>Explore community</Link>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* ===== Left / main column ===== */}
@@ -122,7 +169,7 @@ export default function DashboardMainHome() {
               </div>
             ) : !recentNotes || recentNotes.length === 0 ? (
               <EmptyCard
-                icon={<NotepadText className="w-5 h-5" />}
+                icon={<NotepadIcon weight="duotone" className="w-5 h-5" />}
                 message="No notes yet. Add a subject to start taking notes."
               />
             ) : (
@@ -135,7 +182,7 @@ export default function DashboardMainHome() {
                   >
                     <div className="flex items-center justify-between mb-3">
                       <span className="w-9 h-9 rounded-lg bg-violet-100 dark:bg-[#9d4edd]/15 text-[#4b0082] dark:text-[#9d4edd] flex items-center justify-center">
-                        <NotepadText className="w-[18px] h-[18px]" />
+                        <NotepadIcon weight="duotone" className="w-[18px] h-[18px]" />
                       </span>
                       <span className="text-xs text-neutral-400">
                         {relativeTime(note?.updatedAt ?? subject.updatedAt)}
@@ -163,7 +210,7 @@ export default function DashboardMainHome() {
               <Skeleton className="h-32 rounded-xl" />
             ) : upcomingEvents.length === 0 ? (
               <EmptyCard
-                icon={<CalendarDays className="w-5 h-5" />}
+                icon={<CalendarDotsIcon weight="duotone" className="w-5 h-5" />}
                 message="Nothing on the calendar yet."
               />
             ) : (
@@ -183,7 +230,7 @@ export default function DashboardMainHome() {
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-neutral-900 dark:text-white truncate">{event.title}</p>
                         <p className="text-xs text-neutral-400 flex items-center gap-1 mt-0.5">
-                          <MapPin className="w-3 h-3" /> {event.location}
+                          <MapPinIcon weight="duotone" className="w-3 h-3" /> {event.location}
                         </p>
                       </div>
                       <Link
@@ -247,7 +294,7 @@ export default function DashboardMainHome() {
           <section className="rounded-xl border border-neutral-200 dark:border-[#2e2b30] bg-white dark:bg-[#1c1b1b] p-5">
             <h2 className="text-lg font-semibold text-neutral-900 dark:text-white mb-4">Community Pulse</h2>
             <EmptyCard
-              icon={<Users className="w-5 h-5" />}
+              icon={<UsersIcon weight="duotone" className="w-5 h-5" />}
               message="Community activity is coming soon."
             />
           </section>
@@ -256,15 +303,6 @@ export default function DashboardMainHome() {
     </div>
   );
 }
-
-const StatChip = ({ label, value, suffix }: { label: string; value: number; suffix: string }) => (
-  <div className="rounded-xl bg-white/10 border border-white/15 px-5 py-3 min-w-[9rem]">
-    <p className="text-[11px] text-violet-200 uppercase tracking-wide">{label}</p>
-    <p className="text-2xl font-semibold mt-0.5">
-      {value} {suffix && <span className="text-sm font-normal text-violet-200">{suffix}</span>}
-    </p>
-  </div>
-);
 
 const EmptyCard = ({ icon, message }: { icon: React.ReactNode; message: string }) => (
   <div className="rounded-xl border border-dashed border-neutral-200 dark:border-[#3a3740] p-8 flex flex-col items-center justify-center text-center text-neutral-400 gap-2">
