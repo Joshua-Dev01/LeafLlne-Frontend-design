@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import {
-  BellOff,
-  CheckCheck,
-  Inbox,
-  Loader2,
-  MoreHorizontal,
-  RefreshCw,
-  SlidersHorizontal,
-  Trash2,
-} from "lucide-react";
+  ArrowsClockwiseIcon,
+  BellSlashIcon,
+  ChecksIcon,
+  DotsThreeIcon,
+  SlidersHorizontalIcon,
+  SpinnerIcon,
+  TrashIcon,
+  TrayIcon,
+} from "@phosphor-icons/react";
 import { cn } from "../../../lib/utils";
 import { Skeleton } from "../../../components/ui/skeleton";
 import {
@@ -126,7 +126,7 @@ export default function Notifications() {
               ui.focus,
             )}
           >
-            <CheckCheck className="h-4 w-4" aria-hidden />
+            <ChecksIcon weight="duotone" className="h-4 w-4" aria-hidden />
             {active === "all"
               ? "Mark all as read"
               : `Mark ${scopeLabel} as read`}
@@ -143,7 +143,7 @@ export default function Notifications() {
                   ui.focus,
                 )}
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <DotsThreeIcon weight="duotone" className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -152,7 +152,7 @@ export default function Notifications() {
                 disabled={readTotal <= 0}
                 onClick={() => setConfirmClear(true)}
               >
-                <Trash2 className="h-4 w-4" /> Clear read notifications
+                <TrashIcon weight="duotone" className="h-4 w-4" /> Clear read notifications
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -227,7 +227,7 @@ export default function Notifications() {
                     className={cn(ui.secondaryBtn, "px-4 py-2", ui.focus)}
                   >
                     {feed.isFetchingNextPage && (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                      <SpinnerIcon weight="duotone" className="h-4 w-4 animate-spin" aria-hidden />
                     )}
                     {feed.isFetchingNextPage ? "Loading…" : "Load more"}
                   </button>
@@ -244,7 +244,7 @@ export default function Notifications() {
               id="controls"
               className="mb-3 flex items-center gap-2 text-base font-semibold text-neutral-900 dark:text-neutral-50"
             >
-              <SlidersHorizontal
+              <SlidersHorizontalIcon weight="duotone"
                 className="h-4 w-4 text-violet-500"
                 aria-hidden
               />
@@ -309,7 +309,7 @@ function FeedEmpty({
   unreadOnly: boolean;
   scope: string | null;
 }) {
-  const Icon = unreadOnly ? BellOff : Inbox;
+  const Icon = unreadOnly ? BellSlashIcon : TrayIcon;
   return (
     <div
       className={cn(
@@ -318,7 +318,7 @@ function FeedEmpty({
       )}
     >
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
-        <Icon className="h-6 w-6" aria-hidden />
+        <Icon weight="duotone" className="h-6 w-6" aria-hidden />
       </div>
       <h2 className="mt-4 text-base font-semibold text-neutral-900 dark:text-neutral-50">
         {unreadOnly ? "You're all caught up" : "No notifications yet"}
@@ -354,7 +354,7 @@ function FeedError({ onRetry }: { onRetry: () => void }) {
         onClick={onRetry}
         className={cn(ui.primaryBtn, "mt-4", ui.focus)}
       >
-        <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+        <ArrowsClockwiseIcon weight="duotone" className="h-3.5 w-3.5" aria-hidden />
         Retry
       </button>
     </div>

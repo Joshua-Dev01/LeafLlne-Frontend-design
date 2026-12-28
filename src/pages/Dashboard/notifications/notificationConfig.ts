@@ -1,13 +1,17 @@
 import {
-  Bell,
-  CalendarClock,
-  FolderKanban,
-  Library,
-  NotebookPen,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
-import type { NotificationType } from "./interface/notificationTypes";
+  BellIcon,
+  BooksIcon,
+  CalendarDotsIcon,
+  KanbanIcon,
+  NotePencilIcon,
+  SparkleIcon,
+  UsersThreeIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+import type {
+  NotificationItem,
+  NotificationType,
+} from "./interface/notificationTypes";
 
 export interface NotificationTypeMeta {
   /** Tab / chip label */
@@ -15,7 +19,7 @@ export interface NotificationTypeMeta {
   /** Row title in the preferences list */
   preferenceLabel: string;
   description: string;
-  icon: LucideIcon;
+  icon: Icon;
   /** Icon tile colours — light and dark */
   tile: string;
 }
@@ -25,44 +29,77 @@ export const TYPE_META: Record<NotificationType, NotificationTypeMeta> = {
     label: "Events",
     preferenceLabel: "Events & reminders",
     description: "24-hour reminders for events you joined",
-    icon: CalendarClock,
+    icon: CalendarDotsIcon,
     tile: "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400",
   },
   library: {
     label: "Library",
     preferenceLabel: "Library",
     description: "Uploads, approvals and moderation decisions",
-    icon: Library,
+    icon: BooksIcon,
     tile: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
   },
   note: {
     label: "Notes",
     preferenceLabel: "Notes & subjects",
     description: "Activity on your notes and subjects",
-    icon: NotebookPen,
+    icon: NotePencilIcon,
     tile: "bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400",
   },
   ai: {
     label: "AI Assistant",
     preferenceLabel: "AI study assistant",
     description: "Summaries and study insights",
-    icon: Sparkles,
+    icon: SparkleIcon,
     tile: "bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-500/10 dark:text-fuchsia-400",
   },
   project: {
     label: "Projects",
     preferenceLabel: "Projects",
     description: "Updates on your projects",
-    icon: FolderKanban,
+    icon: KanbanIcon,
     tile: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400",
   },
   system: {
     label: "System",
     preferenceLabel: "Account & system",
     description: "Important account messages — always on",
-    icon: Bell,
+    icon: BellIcon,
     tile: "bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300",
   },
+};
+
+const COMMUNITY_META = {
+  label: "Community",
+  icon: UsersThreeIcon,
+  tile: "bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400",
+};
+
+/** Used when the backend files something under "system" or an unknown type. */
+const GUESSES: { type: NotificationType | "community"; path: RegExp; title: RegExp }[] = [
+  { type: "community", path: /^\/dashboard\/community/, title: /\b(community|circle|space|post|reply|mention)/i },
+  { type: "project", path: /^\/dashboard\/projects/, title: /\b(project|task)/i },
+  { type: "library", path: /^\/dashboard\/library/, title: /\b(resource|library)/i },
+  { type: "note", path: /^\/dashboard\/(notes|subjects?)/, title: /\b(note|subject)/i },
+  { type: "event", path: /^\/dashboard\/events?/, title: /\bevent/i },
+  { type: "ai", path: /^\/dashboard\/ai/, title: /\b(ai|summary)\b/i },
+];
+
+/** Icon, colour and label for one notification. */
+export const getNotificationMeta = (item: NotificationItem) => {
+  let type: string = item.type;
+
+  if (type === "system" || !(type in TYPE_META)) {
+    // The link is more reliable than the wording, so check every link first.
+    const url = item.actionUrl ?? "";
+    const guess =
+      GUESSES.find((g) => g.path.test(url)) ??
+      GUESSES.find((g) => g.title.test(item.title));
+    if (guess) type = guess.type;
+  }
+
+  if (type === "community") return COMMUNITY_META;
+  return TYPE_META[type as NotificationType] ?? TYPE_META.system;
 };
 
 /** Shared control styles so the page reads as one system in both themes. */

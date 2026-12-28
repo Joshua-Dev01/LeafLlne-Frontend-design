@@ -13,6 +13,7 @@ import LogoutButton from "../../../features/auth/logout/logout";
 import { useNotificationSummary } from "../notifications/hooks/useNotifications";
 import { NotificationDrawer } from "../notifications/components/NotificationDrawer";
 import { useCurrentUser } from "../DashboardHome/hooks/Usecurrentuser";
+import { CreateSpaceDrawer } from "../../../components/space/CreateSpaceDrawer";
 
 const round = "relative w-9 h-9 flex items-center justify-center rounded-full cursor-pointer text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10 hover:text-neutral-900 dark:hover:text-white";
 
@@ -34,6 +35,8 @@ const Navbar = () => {
   const [open, setOpen] = useState(false);
   const [notices, setNotices] = useState(false);
   const closeNotices = useCallback(() => setNotices(false), []);
+  const [creating, setCreating] = useState(false);
+  const closeCreate = useCallback(() => setCreating(false), []);
   const root = useRef<HTMLDivElement>(null);
   const workspace = user.loading ? "My workspace" : `${user.name.split(" ")[0]}’s Leafline`;
   const section = pathname.split("/")[2] ?? "overview";
@@ -73,9 +76,9 @@ const Navbar = () => {
               <GearSixIcon weight="duotone" className="w-5 h-5" /> Settings
             </Link>
             <LogoutButton />
-            <Link to="/dashboard/community?space=explore" className="flex items-center justify-center gap-2 h-11 rounded-lg font-semibold text-white bg-gradient-to-b from-[#7c3aed] to-[#4b0082]">
+            <button type="button" onClick={() => { setOpen(false); setCreating(true); }} className="w-full cursor-pointer flex items-center justify-center gap-2 h-11 rounded-lg font-semibold text-white bg-[#9d4edd] hover:bg-[#8b3cc9]">
               <PlusCircleIcon weight="duotone" className="w-4 h-4" /> Create a space
-            </Link>
+            </button>
           </div>
         )}
         <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
@@ -92,6 +95,7 @@ const Navbar = () => {
         </button>
       </div>
       <NotificationDrawer open={notices} onClose={closeNotices} />
+      <CreateSpaceDrawer open={creating} onClose={closeCreate} />
     </div>
   );
 };

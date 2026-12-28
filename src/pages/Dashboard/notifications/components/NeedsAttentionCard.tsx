@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
-import { AlertTriangle } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { cn } from "../../../../lib/utils";
 import type { NotificationItem } from "../interface/notificationTypes";
-import { TYPE_META, ui } from "../notificationConfig";
+import { getNotificationMeta, ui } from "../notificationConfig";
 import { formatShortAgo } from "../notificationUtils";
 
 interface NeedsAttentionCardProps {
@@ -20,7 +20,7 @@ export function NeedsAttentionCard({ items, onOpen }: NeedsAttentionCardProps) {
         id="needs-attention"
         className="flex items-center gap-2 text-base font-semibold text-neutral-900 dark:text-neutral-50"
       >
-        <AlertTriangle
+        <WarningIcon weight="duotone"
           className="h-4 w-4 text-red-500 dark:text-red-400"
           aria-hidden
         />
@@ -29,7 +29,7 @@ export function NeedsAttentionCard({ items, onOpen }: NeedsAttentionCardProps) {
 
       <ul className="mt-3 space-y-2">
         {items.map((item) => {
-          const Icon = TYPE_META[item.type].icon;
+          const { icon: Icon, tile } = getNotificationMeta(item);
           const to =
             item.actionUrl && item.actionUrl.startsWith("/") && !item.actionUrl.startsWith("//")
               ? item.actionUrl
@@ -40,10 +40,10 @@ export function NeedsAttentionCard({ items, onOpen }: NeedsAttentionCardProps) {
               <span
                 className={cn(
                   "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                  TYPE_META[item.type].tile
+                  tile
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden />
+                <Icon weight="duotone" className="h-4 w-4" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-neutral-900 dark:text-neutral-100">

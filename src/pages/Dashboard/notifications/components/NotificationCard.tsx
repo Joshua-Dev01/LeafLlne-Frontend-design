@@ -1,12 +1,12 @@
 import { memo } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight,
-  Check,
-  MailOpen,
-  MoreHorizontal,
-  Trash2,
-} from "lucide-react";
+  ArrowRightIcon,
+  CheckIcon,
+  DotsThreeIcon,
+  EnvelopeOpenIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { cn } from "../../../../lib/utils";
 import {
   DropdownMenu,
@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu";
 import type { NotificationItem } from "../interface/notificationTypes";
-import { TYPE_META, ui } from "../notificationConfig";
+import { getNotificationMeta, ui } from "../notificationConfig";
 import { formatShortAgo } from "../notificationUtils";
 
 interface NotificationCardProps {
@@ -35,7 +35,7 @@ export const NotificationCard = memo(function NotificationCard({
   onUnread,
   onDelete,
 }: NotificationCardProps) {
-  const meta = TYPE_META[item.type];
+  const meta = getNotificationMeta(item);
   const Icon = meta.icon;
   const urgent = item.priority === "high";
   const unread = !item.read;
@@ -76,7 +76,7 @@ export const NotificationCard = memo(function NotificationCard({
           !unread && "opacity-75"
         )}
       >
-        <Icon className="h-5 w-5" aria-hidden />
+        <Icon weight="duotone" className="h-5 w-5" aria-hidden />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -110,17 +110,17 @@ export const NotificationCard = memo(function NotificationCard({
                     ui.focus
                   )}
                 >
-                  <MoreHorizontal className="h-4 w-4" />
+                  <DotsThreeIcon weight="duotone" className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 {unread ? (
                   <DropdownMenuItem onClick={() => onRead(item)}>
-                    <Check className="h-4 w-4" /> Mark as read
+                    <CheckIcon weight="duotone" className="h-4 w-4" /> Mark as read
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem onClick={() => onUnread(item)}>
-                    <MailOpen className="h-4 w-4" /> Mark as unread
+                    <EnvelopeOpenIcon weight="duotone" className="h-4 w-4" /> Mark as unread
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -128,7 +128,7 @@ export const NotificationCard = memo(function NotificationCard({
                   variant="destructive"
                   onClick={() => onDelete(item)}
                 >
-                  <Trash2 className="h-4 w-4" /> Delete
+                  <TrashIcon weight="duotone" className="h-4 w-4" /> Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -168,7 +168,7 @@ export const NotificationCard = memo(function NotificationCard({
                 className={cn(ui.primaryBtn, ui.focus)}
               >
                 {actionLabel}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                <ArrowRightIcon weight="duotone" className="h-3.5 w-3.5" aria-hidden />
               </Link>
             )}
             {item.actionUrl && isExternal(item.actionUrl) && (
@@ -180,7 +180,7 @@ export const NotificationCard = memo(function NotificationCard({
                 className={cn(ui.primaryBtn, ui.focus)}
               >
                 {actionLabel}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                <ArrowRightIcon weight="duotone" className="h-3.5 w-3.5" aria-hidden />
               </a>
             )}
             {unread && (
@@ -189,7 +189,7 @@ export const NotificationCard = memo(function NotificationCard({
                 onClick={() => onRead(item)}
                 className={cn(ui.secondaryBtn, ui.focus)}
               >
-                <Check className="h-3.5 w-3.5" aria-hidden />
+                <CheckIcon weight="duotone" className="h-3.5 w-3.5" aria-hidden />
                 Mark as read
               </button>
             )}

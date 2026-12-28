@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CaretRightIcon, CheckIcon, TrashIcon } from "@phosphor-icons/react";
 import { useNotificationActions, useNotificationFeed } from "../hooks/useNotifications";
-import { TYPE_META } from "../notificationConfig";
+import { getNotificationMeta } from "../notificationConfig";
 import { formatShortAgo, groupNotifications } from "../notificationUtils";
 import type { NotificationItem } from "../interface/notificationTypes";
 
@@ -61,7 +61,7 @@ const Panel = ({ onClose }: { onClose: () => void }) => {
         <header className="flex items-center justify-between px-6 pt-8 pb-6">
           <h2 className="text-xl font-semibold">Notifications</h2>
           <button ref={closeButton} type="button" aria-label="Close notifications" onClick={onClose} className={`${soft} w-10 h-10 flex items-center justify-center`}>
-            <CaretRightIcon className="w-4 h-4" />
+            <CaretRightIcon weight="duotone" className="w-4 h-4" />
           </button>
         </header>
 
@@ -76,7 +76,7 @@ const Panel = ({ onClose }: { onClose: () => void }) => {
               <ul>
                 <AnimatePresence initial>
                   {group.items.map((n, index) => {
-                    const Icon = TYPE_META[n.type].icon;
+                    const { icon: Icon, tile, label } = getNotificationMeta(n);
                     return (
                       <motion.li
                         key={n.id}
@@ -87,7 +87,9 @@ const Panel = ({ onClose }: { onClose: () => void }) => {
                         className="group relative rounded-lg hover:bg-neutral-100 dark:hover:bg-white/5 focus-within:bg-neutral-100 dark:focus-within:bg-white/5"
                       >
                         <button type="button" onClick={() => openItem(n)} className="w-full flex gap-3 p-3 pr-20 text-left cursor-pointer">
-                          <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${n.priority === "high" ? "text-amber-500" : "text-violet-500"}`} />
+                          <span title={label} className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-lg ${tile}`}>
+                            <Icon weight="duotone" className="w-5 h-5" aria-label={label} />
+                          </span>
                           <span className="min-w-0">
                             <span className={`block text-sm font-semibold ${n.read ? "text-neutral-500" : ""}`}>{n.title}</span>
                             <span className="block pt-1 text-xs leading-5 text-neutral-500 break-words">{n.message}</span>
@@ -99,7 +101,7 @@ const Panel = ({ onClose }: { onClose: () => void }) => {
                         <span className="absolute right-2 top-2 flex gap-1 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                           {!n.read && (
                             <button type="button" aria-label="Mark as read" onClick={() => markRead.mutate(n)} className={`${soft} w-9 h-8 flex items-center justify-center`}>
-                              <CheckIcon className="w-4 h-4" />
+                              <CheckIcon weight="duotone" className="w-4 h-4" />
                             </button>
                           )}
                           <button type="button" aria-label="Delete notification" onClick={() => remove.mutate(n)} className={`${soft} w-9 h-8 flex items-center justify-center`}>
