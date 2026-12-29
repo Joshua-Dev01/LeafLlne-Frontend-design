@@ -6,9 +6,11 @@ import {
   FolderSimpleIcon,
   GearSixIcon,
   UsersThreeIcon,
-  NotePencilIcon,
+  // NotePencilIcon,
   GaugeIcon,
   type Icon as PhosphorIcon,
+  GraduationCapIcon,
+  BookOpenText,
 } from "@phosphor-icons/react";
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
@@ -25,11 +27,12 @@ import { useTheme } from "../../../context/theme";
 
 const NAV_ITEMS = [
   { icon: GaugeIcon, text: "Overview", path: "/" },
-  { icon: NotePencilIcon, text: "Notes", path: "/notes" },
+  { icon: BookOpenText, text: "Course", path: "/notes" },
   { icon: BooksIcon, text: "Library", path: "/library" },
   { icon: ChartDonutIcon, text: "Analytics", path: "/analytics" },
   { icon: FolderSimpleIcon, text: "Projects", path: "/projects" },
   { icon: CalendarDotsIcon, text: "Events", path: "/events" },
+  { icon: GraduationCapIcon, text: "Campus Connect", path: "/CampusConnect" },
   { icon: UsersThreeIcon, text: "Community", path: "/community" },
 ];
 

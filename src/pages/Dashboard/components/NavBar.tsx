@@ -70,7 +70,7 @@ const Navbar = () => {
                 <p className="truncate font-medium text-neutral-900 dark:text-white">{workspace}</p>
                 <p className="truncate text-xs text-neutral-500">{user.email || "Personal account"}</p>
               </div>
-              <span className="text-[10px] font-semibold text-neutral-500">ACTIVE</span>
+              <span className="text-[10px] font-semibold text-green-500">ACTIVE</span>
             </div>
             <Link to="/dashboard/settings" className="flex items-center gap-3 rounded-lg px-3 py-2 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/5">
               <GearSixIcon weight="duotone" className="w-5 h-5" /> Settings

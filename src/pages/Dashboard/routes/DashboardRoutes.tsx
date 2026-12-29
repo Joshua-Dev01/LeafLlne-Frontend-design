@@ -11,6 +11,7 @@ import CommunityRouter from "../Community/routes/communityRoutes";
 // import ProjectsWrapper from "../projects/ProjectsWrapper";
 import LibraryRouter from "../Library/routes/libraryRoutes";
 import ProjectRouter from "../projects/routes/ProjectRoutes";
+import { CampusConnectWrapper } from "../campus-connect/components/CampusConnectWrapper";
 
 const DashboardRoutes = [
   {
@@ -41,6 +42,10 @@ const DashboardRoutes = [
       {
         path: "analytics", // /dashboard/analytics
         element: <Analytics />,
+      },
+      {
+        path: "CampusConnect", // /dashboard/campus-connect
+        element: <CampusConnectWrapper />,
       },
     ],
   },
