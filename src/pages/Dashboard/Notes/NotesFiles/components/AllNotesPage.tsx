@@ -128,7 +128,7 @@ export default function AllNotesPage() {
                 : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300"
             }`}
           >
-            <LayoutGrid className="w-4 h-4" />
+            <LayoutGrid className="w-4 h-4 cursor-pointer" />
           </button>
           <button
             onClick={() => setViewMode("table")}
@@ -139,13 +139,13 @@ export default function AllNotesPage() {
                 : "text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300"
             }`}
           >
-            <Rows3 className="w-4 h-4" />
+            <Rows3 className="w-4 h-4 cursor-pointer" />
           </button>
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex items-center gap-1.5 text-sm px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#141414] text-neutral-600 dark:text-neutral-300 hover:border-purple-300 dark:hover:border-purple-500/50 transition">
+            <button className="flex items-center gap-1.5 text-sm px-4 py-2.5 rounded-xl border cursor-pointer border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#141414] text-neutral-600 dark:text-neutral-300 hover:border-purple-300 dark:hover:border-purple-500/50 transition">
               <ArrowUpDown className="w-3.5 h-3.5" />
               Sort
             </button>

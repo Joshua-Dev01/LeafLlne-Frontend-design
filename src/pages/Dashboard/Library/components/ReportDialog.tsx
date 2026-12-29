@@ -26,7 +26,7 @@ export const ReportDialog = ({ open, resourceId, resourceTitle, onClose }: Props
   const report = useReportResource(close);
 
   return (
-    <ModalShell open={open} onClose={close} className="sm:max-w-md" zIndex="z-[60]">
+    <ModalShell drawer={window.matchMedia("(min-width: 640px)").matches} open={open} onClose={close} className="sm:max-w-md" zIndex="z-[60]">
       <div className="flex items-start justify-between gap-3 p-5 pb-3">
         <div className="min-w-0">
           <h2 className="font-semibold text-lg text-neutral-900 dark:text-white flex items-center gap-2">

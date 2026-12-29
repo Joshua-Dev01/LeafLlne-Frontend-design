@@ -1,3 +1,4 @@
+import { Dropdown } from "../../Notes/Dropdown";
 import { useRef, useState } from "react";
 import { CheckCircle2, Loader2, RotateCcw, Send, Sparkles, XCircle, Zap } from "lucide-react";
 import { cn } from "../../../../lib/utils";
@@ -241,17 +242,7 @@ export const AiPanel = ({ resourceId }: { resourceId: string }) => {
               </p>
               <label className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-neutral-700 dark:text-neutral-300">Number of questions</span>
-                <select
-                  value={count}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                  className="h-9 rounded-lg px-2 text-sm bg-white dark:bg-[#1a1a1a] border border-neutral-200 dark:border-neutral-800 cursor-pointer"
-                >
-                  {[3, 5, 8, 10].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-20"><Dropdown label="Count" value={count} onChange={(v) => setCount(Number(v))} options={[3, 5, 8, 10].map((n) => ({ value: n, label: String(n) }))} /></div>
               </label>
               <PrimaryButton onClick={generate} disabled={gen.isPending} className="w-full">
                 {gen.isPending ? (

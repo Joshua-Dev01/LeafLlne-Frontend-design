@@ -7,7 +7,13 @@ import {
   FolderOpen,
   Search,
   ShieldCheck,
+  ArrowUpDown,
+  Check,
+  Shapes,
+  type LucideIcon,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../../components/ui/dropdown-menu";
+import { menu, item } from "../../Notes/Dropdown";
 import { cn } from "../../../../lib/utils";
 import {
   useBookmarks,
@@ -21,19 +27,39 @@ import type { PaginatedResources, ResourceCategory, ResourceSort } from "../type
 import { CATEGORY_META, CATEGORY_ORDER, SORT_OPTIONS } from "../utils/libraryUtils";
 import {
   EmptyBlock,
-  FilterSelect,
   GhostButton,
   Pagination,
   PrimaryButton,
 } from "./LibraryBits";
 import { ModerationPanel } from "./ModerationPanel";
 import { ResourceCard, ResourceCardSkeleton, ResourceGrid } from "./ResourceCard";
-import { ResourceModal } from "./ResourceModal";
+import { ResourcePage } from "./ResourceModal";
 import { UploadResourceModal } from "./UploadResourceModal";
 
 import { PageHeader, SearchBar, EmptyPanel, primaryBtn } from "../../Notes/LeafUI";
 
 type View = "explore" | "saved" | "mine" | "moderation";
+
+/* An icon button that opens a list of choices. The dot shows a choice is applied. */
+const IconMenu = ({ label, icon: Icon, value, options, onChange }: { label: string; icon: LucideIcon; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <button type="button" aria-label={label} title={`${label}: ${options.find((o) => o.value === value)?.label}`} className="relative shrink-0 w-11 flex items-center justify-center rounded-xl border border-[#d16bcc] bg-[#a2509f] text-white! cursor-pointer hover:bg-[#b25aae]">
+        <Icon className="w-4 h-4" />
+        {value !== options[0].value && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-white" />}
+      </button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className={`${menu} min-w-[200px]`}>
+      <p className="px-3 py-1.5 text-xs text-neutral-500">{label}</p>
+      {options.map((o) => (
+        <DropdownMenuItem key={o.value} onSelect={() => onChange(o.value)} className={`${item} justify-between`}>
+          {o.label}
+          {o.value === value && <Check className="w-4 h-4 text-[#d16bcc]" />}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
 /* A paginated list of cards with loading / empty states. */
 const ResourceList = ({
@@ -167,6 +193,8 @@ const tabs: { key: View; label: string; icon: React.ReactNode }[] = [
 
   const pendingBadge = isAdmin ? (moderation.data?.pending ?? 0) + (moderation.data?.flagged ?? 0) : 0;
 
+  if (openId) return <ResourcePage key={openId} resourceId={openId} onClose={closeResource} />;
+
   return (
     <div className="max-w-[1400px] mx-auto space-y-6 pb-10">
       <PageHeader title="Library" subtitle="Study materials shared by students" action={<button type="button" onClick={() => setUploadOpen(true)} className={primaryBtn}>Add Resource</button>} />
@@ -201,10 +229,12 @@ const tabs: { key: View; label: string; icon: React.ReactNode }[] = [
       {/* ───────── Explore ───────── */}
       {view === "explore" && (
         <div className="space-y-4">
-          <SearchBar value={search} onChange={update(setSearch)} placeholder="Search library..." />
-          <div className="flex flex-wrap gap-3">
-            <FilterSelect label="Category" value={category} onChange={(v) => update(setCategory)(v as ResourceCategory | "")} placeholder="All categories" options={CATEGORY_ORDER.map((k) => ({ value: k, label: CATEGORY_META[k].label }))} />
-            <FilterSelect label="Order by" value={sort} onChange={(v) => update(setSort)(v as ResourceSort)} options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))} />
+          <div className="flex items-stretch gap-2">
+          <div className="flex-1 min-w-0">
+            <SearchBar value={search} onChange={update(setSearch)} placeholder="Search library..." />
+          </div>
+            <IconMenu label="Category" icon={Shapes} value={category} onChange={(v) => update(setCategory)(v as ResourceCategory | "")} options={[{ value: "", label: "All categories" }, ...CATEGORY_ORDER.map((k) => ({ value: k, label: CATEGORY_META[k].label }))]} />
+            <IconMenu label="Order by" icon={ArrowUpDown} value={sort} onChange={(v) => update(setSort)(v as ResourceSort)} options={SORT_OPTIONS.map((s) => ({ value: s.value, label: s.label }))} />
           </div>
 
           {/* Results */}
@@ -275,7 +305,6 @@ const tabs: { key: View; label: string; icon: React.ReactNode }[] = [
       {/* ───────── Moderation ───────── */}
       {view === "moderation" && isAdmin && <ModerationPanel onOpen={openResource} />}
 
-      <ResourceModal resourceId={openId} onClose={closeResource} />
       <UploadResourceModal open={uploadOpen} onClose={() => setUploadOpen(false)} />
     </div>
   );

@@ -8,6 +8,9 @@ import {
   MoonStarsIcon,
   SunIcon,
 } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import { getNoteById } from "../Notes/NotesFiles/api/notesFlies.api";
+import { getSubjects } from "../Notes/api/subject.api";
 import { useTheme } from "../../../context/theme";
 import LogoutButton from "../../../features/auth/logout/logout";
 import { useNotificationSummary } from "../notifications/hooks/useNotifications";
@@ -25,6 +28,38 @@ const Avatar = ({ url, initials, size }: { url: string | null; initials: string;
       {initials}
     </span>
   );
+
+// Notes pages: Notes / subject / note / Edit
+const NoteCrumbs = ({ pathname }: { pathname: string }) => {
+  const [, , , page, id] = pathname.split("/");
+  const noteId = page === "note" || page === "view" ? id : undefined;
+  const note = useQuery({ queryKey: ["note", noteId], queryFn: () => getNoteById(noteId!), enabled: !!noteId }).data?.note;
+  const subjects = useQuery({ queryKey: ["subjects"], queryFn: getSubjects }).data;
+
+  const ref = note?.subjectId;
+  const subjectId = page === "viewNotes" ? id : typeof ref === "string" ? ref : ref?._id;
+  const subject = subjects?.find((s) => s._id === subjectId)?.name;
+
+  const crumbs: { label: string; to?: string }[] = [{ label: "Notes", to: "/dashboard/notes" }];
+  if (subject) crumbs.push({ label: subject, to: `/dashboard/notes/viewNotes/${subjectId}` });
+  if (note) crumbs.push({ label: note.title }, { label: "Edit" });
+  if (page === "new") crumbs.push({ label: "New note" });
+
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-3 min-w-0">
+      {crumbs.map((c, i) => (
+        <span key={i} className="flex items-center gap-3 min-w-0">
+          {i > 0 && <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>}
+          {c.to && i < crumbs.length - 1 ? (
+            <Link to={c.to} className="truncate text-neutral-500 hover:text-neutral-900 dark:hover:text-white">{c.label}</Link>
+          ) : (
+            <span className="truncate font-medium text-neutral-900 dark:text-white">{c.label}</span>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+};
 
 const Navbar = () => {
   const user = useCurrentUser();
@@ -82,7 +117,7 @@ const Navbar = () => {
           </div>
         )}
         <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
-        <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>
+        {section === "notes" ? <NoteCrumbs pathname={pathname} /> : <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>}
       </div>
 
       <div className="flex items-center gap-1 shrink-0">

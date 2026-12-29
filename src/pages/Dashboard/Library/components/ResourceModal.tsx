@@ -1,6 +1,10 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
+  FileText,
+  Info,
+  Sparkles,
   Bookmark,
   Download,
   ExternalLink,
@@ -31,13 +35,13 @@ import {
   downloadFromUrl,
   uploaderName,
 } from "../utils/libraryUtils";
+import { Skeleton } from "../../../../components/ui/skeleton";
+import { card, primaryBtn } from "../../Notes/LeafUI";
 import { AiPanel } from "./AiPanel";
 import {
-  CloseButton,
   GhostButton,
   ModalShell,
   PersonAvatar,
-  PrimaryButton,
   StatusBadge,
 } from "./LibraryBits";
 import { ReportDialog } from "./ReportDialog";
@@ -96,17 +100,17 @@ const Viewer = ({
   );
 };
 
-/* ── Modal ── */
+/* ── Page ── */
 interface Props {
   resourceId: string | null;
   onClose: () => void;
 }
 
-export const ResourceModal = ({ resourceId, onClose }: Props) => {
-  const open = !!resourceId;
+export const ResourcePage = ({ resourceId, onClose }: Props) => {
   const { data: r, isLoading, isError } = useResource(resourceId);
   const previewQ = usePreview(resourceId);
   const bookmark = useToggleBookmark();
+  const [tab, setTab] = useState<"document" | "details" | "ai">("document");
   const [reporting, setReporting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -150,27 +154,25 @@ export const ResourceModal = ({ resourceId, onClose }: Props) => {
   const canAskAi = isApproved || r?.isOwner;
 
   return (
-    <>
-      <ModalShell open={open} onClose={onClose} className="sm:max-w-6xl h-[94vh]">
-        {isLoading ? (
-          <div className="flex-1 flex items-center justify-center gap-2 text-neutral-500">
-            <Loader2 className="w-5 h-5 animate-spin" /> Loading resource…
-          </div>
-        ) : isError || !r ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
-            <AlertTriangle className="w-8 h-8 text-amber-500" />
-            <p className="text-neutral-700 dark:text-neutral-200">
-              This resource couldn’t be found. It may have been removed.
-            </p>
-            <GhostButton onClick={onClose}>Close</GhostButton>
-          </div>
-        ) : (
-          <>
-            {/* Header */}
-            <header className="p-5 pb-4 border-b border-neutral-100 dark:border-neutral-900 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 space-y-2">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
+    <div className="max-w-5xl mx-auto space-y-4 pb-10">
+      <button type="button" onClick={onClose} className="flex items-center gap-1.5 text-sm cursor-pointer text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
+        <ArrowLeft className="w-4 h-4" /> Back to Library
+      </button>
+
+      {isLoading ? (
+        <div className="space-y-4" aria-busy="true">
+          <Skeleton className="h-44 w-full rounded-2xl" />
+          <Skeleton className="h-[60vh] w-full rounded-2xl" />
+        </div>
+      ) : isError || !r ? (
+        <div className={`${card} flex flex-col items-center gap-3 p-10 text-center`}>
+          <AlertTriangle className="w-8 h-8 text-amber-500" />
+          <p className="text-neutral-700 dark:text-neutral-200">This resource couldn’t be found. It may have been removed.</p>
+        </div>
+      ) : (
+        <>
+          <header className={`${card} p-5 sm:p-6 space-y-4`}>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
                     {r.courseCode && (
                       <span className="rounded-md px-2 py-1 font-mono font-medium bg-violet-50 text-[#4b0082] dark:bg-[#9d4edd]/15 dark:text-[#d9b8ff]">
                         {r.courseCode}
@@ -186,14 +188,8 @@ export const ResourceModal = ({ resourceId, onClose }: Props) => {
                     {r.session && <span className="text-neutral-500">{r.session} session</span>}
                     {r.level && <span className="text-neutral-500">{r.level} Level</span>}
                   </div>
-                  <h2 className="text-xl font-semibold leading-snug text-neutral-900 dark:text-white">
-                    {r.title}
-                  </h2>
-                </div>
-                <CloseButton onClick={onClose} />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-neutral-500">
+            <h1 className="text-2xl font-semibold leading-snug text-neutral-900 dark:text-white">{r.title}</h1>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-neutral-500">
                 <span className="inline-flex items-center gap-2">
                   <PersonAvatar resource={r} size={28} />
                   <span>
@@ -221,14 +217,14 @@ export const ResourceModal = ({ resourceId, onClose }: Props) => {
               {/* Actions */}
               <div className="flex flex-wrap items-center gap-2">
                 {r.canDownload ? (
-                  <PrimaryButton onClick={handleDownload} disabled={downloading}>
+                  <button type="button" className={`${primaryBtn} inline-flex items-center gap-2`} onClick={handleDownload} disabled={downloading}>
                     {downloading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <Download className="w-4 h-4" />
                     )}
                     Download ({formatBytes(r.fileSize)})
-                  </PrimaryButton>
+                  </button>
                 ) : (
                   <span className="inline-flex items-center h-10 px-3 rounded-lg text-xs bg-neutral-100 dark:bg-[#1f1f1f] text-neutral-500">
                     Downloads disabled by uploader
@@ -270,55 +266,44 @@ export const ResourceModal = ({ resourceId, onClose }: Props) => {
                 </div>
               </div>
 
-              {r.status === "rejected" && r.rejectionReason && (
+{r.status === "rejected" && r.rejectionReason && (
                 <p className="text-sm rounded-lg px-3 py-2 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
                   <strong>Not approved:</strong> {r.rejectionReason}
                 </p>
               )}
-            </header>
+</header>
 
-            {/* Body */}
-            <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <section className="flex flex-col gap-3 min-h-[420px] lg:min-h-0 lg:overflow-y-auto">
-                {r.description && (
-                  <p className="text-sm text-neutral-600 dark:text-neutral-300 whitespace-pre-wrap">
-                    {r.description}
-                  </p>
-                )}
-                {r.tags?.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {r.tags.map((t) => (
-                      <span
-                        key={t}
-                        className="text-xs rounded-full px-2.5 py-1 bg-violet-50 text-[#4b0082] dark:bg-[#9d4edd]/15 dark:text-[#d9b8ff]"
-                      >
-                        #{t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <div className="flex-1 min-h-[420px] rounded-xl bg-neutral-100 dark:bg-[#0d0d0d] p-2">
-                  <Viewer
-                    preview={previewQ.data}
-                    loading={previewQ.isLoading}
-                    failed={previewQ.isError}
-                  />
-                </div>
-              </section>
+          <div role="tablist" className="flex gap-2">
+            {([["document", "Document", FileText], ["details", "Details", Info], ["ai", "AI tools", Sparkles]] as const).map(([key, label, Icon]) => (
+              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm cursor-pointer ${tab === key ? "bg-[#a2509f] text-white!" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/5"}`}>
+                <Icon className="w-4 h-4" /> {label}
+              </button>
+            ))}
+          </div>
 
-              <div className="lg:overflow-y-auto">
-                {canAskAi ? (
-                  <AiPanel resourceId={r._id} />
-                ) : (
-                  <p className="text-sm text-neutral-500 p-4">
-                    AI tools are available once this resource is live.
-                  </p>
-                )}
+          {tab === "document" && (
+            <div className={`${card} h-[75vh] p-2`}>
+              <Viewer preview={previewQ.data} loading={previewQ.isLoading} failed={previewQ.isError} />
+            </div>
+          )}
+
+          {tab === "details" && (
+            <div className={`${card} p-5 sm:p-6 space-y-4`}>
+              <p className="text-sm leading-7 whitespace-pre-wrap text-neutral-600 dark:text-neutral-300">{r.description || "No description was added."}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {r.tags?.map((t) => (
+                  <span key={t} className="text-xs rounded-full px-2.5 py-1 bg-[#a2509f]/15 text-[#d16bcc]">#{t}</span>
+                ))}
               </div>
             </div>
-          </>
-        )}
-      </ModalShell>
+          )}
+
+          {/* Stays mounted so the chat and quiz survive switching tabs */}
+          <div className={tab === "ai" ? `${card} p-3` : "hidden"}>
+            {canAskAi ? <AiPanel key={r._id} resourceId={r._id} /> : <p className="text-sm text-neutral-500 p-4">AI tools are available once this resource is live.</p>}
+          </div>
+        </>
+      )}
 
       {r && (
         <ReportDialog
@@ -356,6 +341,6 @@ export const ResourceModal = ({ resourceId, onClose }: Props) => {
           </div>
         </div>
       </ModalShell>
-    </>
+    </div>
   );
 };
