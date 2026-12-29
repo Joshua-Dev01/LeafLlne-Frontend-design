@@ -87,6 +87,7 @@ export default function ViewNote() {
           selectedIds={selectedIds}
           onToggleSelect={toggleSelect}
           onToggleSelectAll={toggleSelectAll}
+          onView={(n) => window.location.assign(`/dashboard/notes/note/${n._id}`)}
           onEdit={(note) => setEditTarget(note)}
           onDelete={(note) => setDeleteTarget(note)}
         />

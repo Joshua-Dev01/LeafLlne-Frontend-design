@@ -30,8 +30,8 @@ const SubjectsRouter = [
         path: "new",
         element: <NoteEditorPage />,
       },
-      {
-        path: "note/:noteId",
+            {
+        path: "view/:noteId",
         element: <NoteEditorPage />,
       },
     ],

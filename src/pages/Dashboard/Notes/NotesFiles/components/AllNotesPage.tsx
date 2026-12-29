@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { PageHeader, SearchBar, EmptyPanel, CardsSkeleton, useDebounced } from "../../LeafUI";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -18,7 +18,6 @@ import { getSubjects } from "../../api/subject.api";
 import NotesTable from "./NotesTable";
 import NotesGridView from "./NotesGridView";
 import DeleteNote from "./DeleteNote";
-import EditNoteModal from "./Editnotemodal";
 import AddNoteModal from "./Addnotemodal";
 import type { Note } from "../interface/notes";
 import {
@@ -48,13 +47,14 @@ const SORT_OPTIONS: SortOption[] = [
 
 export default function AllNotesPage() {
   const { subjectId } = useParams();
+  const navigate = useNavigate();
+  const openNote = (n: Note) => navigate(`/dashboard/notes/note/${n._id}`);
   const [subjectFilter, setSubjectFilter] = useState<string | undefined>(subjectId);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortOption>(SORT_OPTIONS[0]);
   const [viewMode, setViewMode] = useState<"table" | "grid">("grid");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [editTarget, setEditTarget] = useState<Note | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
 
   const { data: subjects } = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
@@ -103,7 +103,7 @@ export default function AllNotesPage() {
       <div className="flex flex-wrap items-center justify-end gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="mr-auto flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#292929] text-neutral-700 dark:text-neutral-200">
+            <button className="cursor-pointer mr-auto flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#292929] text-neutral-700 dark:text-neutral-200">
               {courseName}
               <ChevronDown className="w-4 h-4" />
             </button>
@@ -178,7 +178,8 @@ export default function AllNotesPage() {
       ) : viewMode === "grid" ? (
         <NotesGridView
           notes={notes}
-          onEdit={(note) => setEditTarget(note)}
+          onView={openNote}
+          onEdit={openNote}
           onDelete={(note) => setDeleteTarget(note)}
         />
       ) : (
@@ -187,7 +188,8 @@ export default function AllNotesPage() {
           selectedIds={selectedIds}
           onToggleSelect={toggleSelect}
           onToggleSelectAll={toggleSelectAll}
-          onEdit={(note) => setEditTarget(note)}
+          onView={openNote}
+          onEdit={openNote}
           onDelete={(note) => setDeleteTarget(note)}
         />
       )}
@@ -236,8 +238,6 @@ export default function AllNotesPage() {
           </div>
         </div>
       )}
-
-      <EditNoteModal note={editTarget} open={!!editTarget} onClose={() => setEditTarget(null)} />
       <DeleteNote note={deleteTarget} open={!!deleteTarget} onClose={() => setDeleteTarget(null)} />
     </div>
   );

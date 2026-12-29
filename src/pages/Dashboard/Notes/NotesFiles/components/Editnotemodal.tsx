@@ -1,13 +1,11 @@
-import { useState } from "react";
-import { Modal } from "antd";
+import { useEffect, useState } from "react";
+import { SidePanel } from "./NoteParts";
+import { primaryBtn, field } from "../../LeafUI";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { Pencil, UploadCloud } from "lucide-react";
-import { RiCloseLine } from "react-icons/ri";
+import { UploadCloud } from "lucide-react";
 
 import { updateNoteApi } from "../api/notesFlies.api";
 import { handleResponse } from "../../../../../utils/handleErrors";
-import { Input } from "../../../../../components/ui/input";
 import type { Note } from "../interface/notes";
 
 interface EditNoteModalProps {
@@ -22,17 +20,17 @@ const EditNoteModal = ({ note, open, onClose }: EditNoteModalProps) => {
   const [file, setFile] = useState<File | null>(null);
   const queryClient = useQueryClient();
 
-  const onOpen = () => {
+  useEffect(() => {
     setTitle(note?.title ?? "");
     setDescription(note?.description ?? "");
     setFile(null);
-  };
+  }, [note]);
 
   const { mutate, isPending } = useMutation({
     mutationFn: (formData: FormData) => updateNoteApi(note!._id, formData),
     onSuccess: () => {
       handleResponse({ successCondition: true, successMsg: "Note updated" });
-      queryClient.invalidateQueries({ queryKey: ["notes", note?.subjectId] });
+      queryClient.invalidateQueries({ queryKey: ["notes"] });
       onClose();
     },
     onError: (error) => handleResponse({ error }),
@@ -51,38 +49,23 @@ const EditNoteModal = ({ note, open, onClose }: EditNoteModalProps) => {
   };
 
   return (
-    <Modal
-      open={open}
-      afterOpenChange={(isOpen) => isOpen && onOpen()}
-      onCancel={onClose}
-      footer={null}
-      closeIcon={
-        <span className="text-black dark:text-gray-200 text-lg">
-          <RiCloseLine className="!text-black dark:!text-gray-200 text-lg" />
-        </span>
-      }
-    >
-      <div className="flex items-center gap-3 mb-6">
-        <Pencil className="text-blue-400 w-6 h-6" />
-        <h2 className="text-xl dark:text-white text-black font-semibold">Edit Note</h2>
-      </div>
-
+    <SidePanel open={open} title="Edit Note" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="text-gray-500 font-medium text-sm block mb-1">Title</label>
-          <Input
+          <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="shadow-lg bg-gray-100 border border-white/20 !text-black rounded-xl px-4 py-2 focus:ring-2 focus:ring-blue-500 transition"
+            className={field}
           />
         </div>
 
         <div>
           <label className="text-gray-500 font-medium text-sm block mb-1">Description</label>
-          <Input
+          <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="shadow-lg bg-gray-100 border border-white/20 !text-black rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-500 transition"
+            className={field}
           />
         </div>
 
@@ -105,26 +88,11 @@ const EditNoteModal = ({ note, open, onClose }: EditNoteModalProps) => {
           />
         </div>
 
-        <div className="flex justify-end gap-4 mt-6">
-          <motion.button
-            type="button"
-            onClick={onClose}
-            whileHover={{ scale: 1.05 }}
-            className="px-6 py-2 rounded-md bg-red-800 !text-white font-medium shadow-md hover:bg-red-700 transition cursor-pointer"
-          >
-            Cancel
-          </motion.button>
-          <motion.button
-            type="submit"
-            disabled={isPending}
-            whileHover={{ scale: 1.05 }}
-            className="px-6 py-2 rounded-md bg-blue-950 !text-white font-medium shadow-md hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer"
-          >
-            {isPending ? "Saving..." : "Save Changes"}
-          </motion.button>
-        </div>
+        <button type="submit" disabled={isPending} className={primaryBtn}>
+          {isPending ? "Saving..." : "Save Changes"}
+        </button>
       </form>
-    </Modal>
+    </SidePanel>
   );
 };
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Select } from "antd";
+import { Dropdown } from "../../Dropdown";
 import { useNavigate } from "react-router-dom";
 import { StepDrawer, primaryBtn, field } from "../../LeafUI";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,14 +82,7 @@ const AddNoteModal = ({ subjectId: fixedSubjectId }: AddNoteModalProps) => {
           {!fixedSubjectId && (
             <div>
               <label className="text-gray-500 dark:text-gray-400 font-medium text-sm block mb-1">Course</label>
-              <Select
-                className="w-full"
-                loading={subjectsLoading}
-                value={selectedSubjectId}
-                placeholder="Select a course"
-                options={(subjects ?? []).map((s) => ({ value: s._id, label: s.name }))}
-                onChange={(v) => setSelectedSubjectId(v)}
-              />
+              <Dropdown label="Course" value={selectedSubjectId} placeholder={subjectsLoading ? "Loading..." : "Select a course"} options={(subjects ?? []).map((s) => ({ value: s._id, label: s.name }))} onChange={setSelectedSubjectId} />
             </div>
           )}
 

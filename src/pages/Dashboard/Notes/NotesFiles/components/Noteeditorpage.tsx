@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Paperclip, Plus, Trash2, X } from "lucide-react";
-import { Select } from "antd";
+import { ArrowLeft, Download, MoreVertical, Paperclip, Plus, Trash2, X } from "lucide-react";
+import { Dropdown, menu, item } from "../../Dropdown";
+import { card, primaryBtn } from "../../LeafUI";
+import DeleteNote from "./DeleteNote";
+import FilePreview from "./FilePreview";
+import { downloadNoteAttachment, downloadNoteContent } from "../utilities/downloadNote";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../../../components/ui/dropdown-menu";
 
 import { Skeleton } from "../../../../../components/ui/skeleton";
 import { handleResponse } from "../../../../../utils/handleErrors";
 import { getSubjects } from "../../api/subject.api";
-import { getNoteById, createNoteApi, updateNoteApi, autosaveNoteApi, deleteNote } from "../api/notesFlies.api";
+import { getNoteById, createNoteApi, updateNoteApi, autosaveNoteApi } from "../api/notesFlies.api";
 import type { Note } from "../interface/notes";
 import RichTextEditor from "./Richtexteditor";
 
@@ -28,6 +33,8 @@ export default function NoteEditorPage() {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [status, setStatus] = useState<SaveStatus>("idle");
 
+  const [confirming, setConfirming] = useState(false);
+  const creating = useRef(false);
   const hydrated = useRef(false); // avoid autosaving right after loading an existing note
 
   const { data: subjects, isLoading: subjectsLoading } = useQuery({
@@ -79,7 +86,9 @@ export default function NoteEditorPage() {
       if (!subjectId) throw new Error("Pick a course first");
       const fd = buildFormData();
       if (!noteId) {
-        const res = await createNoteApi(subjectId, fd);
+        if (creating.current) throw new Error("Still creating this note");
+        creating.current = true;
+        const res = await createNoteApi(subjectId, fd).catch((e) => { creating.current = false; throw e; });
         return res.note;
       }
       const res = await updateNoteApi(noteId, fd);
@@ -117,16 +126,6 @@ export default function NoteEditorPage() {
     },
   });
 
-  const delMutation = useMutation({
-    mutationFn: () => deleteNote(noteId!),
-    onSuccess: () => {
-      handleResponse({ successCondition: true, successMsg: "Note deleted" });
-      queryClient.invalidateQueries({ queryKey: ["notes"] });
-      navigate("/dashboard/notes");
-    },
-    onError: (err) => handleResponse({ error: err }),
-  });
-
   // Debounced autosave whenever title/content/tags change after initial load.
   // First save for a brand-new note must go through the full multipart create
   // call (it needs a subject + returns the new id); every save after that
@@ -136,7 +135,7 @@ export default function NoteEditorPage() {
     if (isNew && !noteId && !title && !content && tags.length === 0) return; // nothing to save yet
     const t = setTimeout(() => {
       if (noteId) autosaveMutation.mutate();
-      else saveMutation.mutate();
+      else if (!creating.current) saveMutation.mutate();
     }, 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,126 +164,75 @@ export default function NoteEditorPage() {
   }
 
   const subjectOptions = (subjects ?? []).map((s) => ({ value: s._id, label: s.name }));
+  const saved = noteData?.note;
+  const current = saved && { ...saved, title, content };
+  const words = content.replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean).length;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => navigate("/dashboard/notes")}
-          className="flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-white"
-        >
+    <div className="max-w-4xl mx-auto space-y-4 pb-10">
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={() => navigate("/dashboard/notes")} className="flex items-center gap-1.5 text-sm cursor-pointer text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
           <ArrowLeft className="w-4 h-4" /> Back to notes
         </button>
-
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <SaveIndicator status={status} />
-          {!isNew && (
-            <button
-              onClick={() => confirm("Delete this note?") && delMutation.mutate()}
-              className="text-neutral-400 dark:text-neutral-500 hover:text-red-600 dark:hover:text-red-400 transition"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+          <button type="button" className={primaryBtn} disabled={!subjectId || status === "saving"} onClick={() => saveMutation.mutate()}>Save</button>
+          {current && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="Note actions" className="rounded-lg p-2 cursor-pointer text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10"><MoreVertical className="w-5 h-5" /></button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className={`${menu} min-w-[170px]`}>
+                <DropdownMenuItem className={item} onSelect={() => downloadNoteContent(current)}><Download className="w-4 h-4" />Download</DropdownMenuItem>
+                {current.fileUrl && <DropdownMenuItem className={item} onSelect={() => downloadNoteAttachment(current)}><Paperclip className="w-4 h-4" />Attachment</DropdownMenuItem>}
+                <DropdownMenuItem className={`${item} text-rose-500`} onSelect={() => setConfirming(true)}><Trash2 className="w-4 h-4" />Delete</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </div>
 
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Enter note title…"
-        className="w-full text-3xl font-semibold text-neutral-900 dark:text-white placeholder:text-neutral-300 dark:placeholder:text-neutral-600 outline-none bg-transparent"
-      />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-neutral-400 dark:text-neutral-500">Course:</span>
-          <Select
-            size="small"
-            style={{ minWidth: 160 }}
-            loading={subjectsLoading}
-            value={subjectId}
-            options={subjectOptions}
-            placeholder="Select a course"
-            onChange={(v) => setSubjectId(v)}
-          />
-        </div>
-
-        {tags.map((tag) => (
-          <span
-            key={tag}
-            className="flex items-center gap-1 text-xs bg-violet-50 dark:bg-[#9d4edd]/15 text-[#4b0082] dark:text-[#9d4edd] px-2.5 py-1 rounded-full"
-          >
-            #{tag}
-            <button onClick={() => setTags(tags.filter((t) => t !== tag))}>
-              <X className="w-3 h-3" />
-            </button>
+      <div className={`${card} p-5 sm:p-6 space-y-4`}>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter note title…" aria-label="Note title" className="w-full text-2xl sm:text-3xl font-semibold bg-transparent outline-none text-neutral-900 dark:text-white" />
+        <p className="text-xs text-neutral-500">{words} words{saved ? ` · Updated ${new Date(saved.updatedAt).toLocaleDateString()}` : ""}</p>
+        <div className="flex flex-wrap items-center gap-3 border-t border-neutral-200 dark:border-white/10 pt-4">
+          {isNew && !noteId ? (
+            <div className="w-56"><Dropdown label="Course" value={subjectId} options={subjectOptions} onChange={setSubjectId} placeholder={subjectsLoading ? "Loading..." : "Select a course"} /></div>
+          ) : (
+            <span className="rounded-lg bg-neutral-100 dark:bg-[#131313] px-3 py-2 text-sm text-neutral-600 dark:text-neutral-300">{subjectOptions.find((s) => s.value === subjectId)?.label ?? "Course"}</span>
+          )}
+          {tags.map((tag) => (
+            <span key={tag} className="flex items-center gap-1 rounded-full bg-[#a2509f]/15 text-[#d16bcc] px-2.5 py-1 text-xs">
+              #{tag}
+              <button type="button" aria-label={`Remove ${tag}`} className="cursor-pointer" onClick={() => setTags(tags.filter((t) => t !== tag))}><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+          <span className="flex items-center gap-1">
+            <input value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())} placeholder="Add tag" aria-label="Add tag" className="w-24 text-xs bg-transparent outline-none border-b border-dashed border-neutral-500 dark:text-white" />
+            <button type="button" aria-label="Add tag" className="cursor-pointer text-neutral-400" onClick={addTag}><Plus className="w-4 h-4" /></button>
           </span>
-        ))}
-
-        <div className="flex items-center gap-1">
-          <input
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTag())}
-            placeholder="add tag"
-            className="text-xs w-20 outline-none border-b border-dashed border-neutral-300 dark:border-neutral-600 dark:text-white bg-transparent focus:border-neutral-500"
-          />
-          <button onClick={addTag} className="text-neutral-400 dark:hover:text-neutral-200 hover:text-neutral-700">
-            <Plus className="w-3.5 h-3.5" />
-          </button>
+          <label className="ml-auto flex items-center gap-1.5 text-xs rounded-lg border border-neutral-200 dark:border-white/10 px-3 py-2 cursor-pointer text-neutral-600 dark:text-neutral-300 hover:border-[#d16bcc]">
+            <Paperclip className="w-3.5 h-3.5" />
+            {pendingFile ? pendingFile.name : saved?.fileUrl ? "Replace file" : "Attach file"}
+            <input type="file" className="hidden" disabled={!subjectId} onChange={(e) => setPendingFile(e.target.files?.[0] ?? null)} />
+          </label>
         </div>
-
-        <label className="ml-auto flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-neutral-200 dark:border-[#2e2b30] text-neutral-600 dark:text-neutral-300 hover:border-violet-200 dark:hover:border-[#9d4edd] hover:text-[#4b0082] dark:hover:text-[#9d4edd] cursor-pointer transition">
-          <Paperclip className="w-3.5 h-3.5" />
-          {pendingFile ? pendingFile.name : noteData?.note?.fileUrl ? "Replace file" : "Upload PDF"}
-          <input
-            type="file"
-            className="hidden"
-            onChange={(e) => setPendingFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
+        {saved?.fileUrl && <a href={saved.fileUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-[#d16bcc]"><Paperclip className="w-4 h-4" />Open attached file</a>}
       </div>
 
-      {noteData?.note?.fileUrl && !pendingFile && (
-        <a
-          href={noteData.note.fileUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400 hover:text-[#4b0082] dark:hover:text-[#9d4edd] underline underline-offset-2"
-        >
-          <Paperclip className="w-3.5 h-3.5" /> View attached file
-        </a>
-      )}
+      {saved?.fileUrl && <FilePreview note={saved} />}
 
       <RichTextEditor content={content} onChange={setContent} />
 
-      {!subjects || subjects.length === 0 ? (
-        <p className="text-sm text-amber-600 dark:text-amber-400">
-          You don't have any courses yet — create a subject first so this note has somewhere to live.
-        </p>
-      ) : null}
+      {!subjectsLoading && !subjects?.length && <p className="text-sm text-amber-500">Create a subject first so this note has somewhere to live.</p>}
+
+      <DeleteNote open={confirming} note={saved ?? null} onClose={() => setConfirming(false)} onDeleted={() => navigate("/dashboard/notes")} />
     </div>
   );
 }
 
-const SaveIndicator = ({ status }: { status: SaveStatus }) => {
-  const label =
-    status === "saving"
-      ? "Saving…"
-      : status === "saved"
-      ? "Auto-saved"
-      : status === "error"
-      ? "Failed to save"
-      : "";
-  if (!label) return null;
-  return (
-    <span
-      className={`text-xs ${
-        status === "error" ? "text-red-500 dark:text-red-400" : "text-neutral-400 dark:text-neutral-500"
-      }`}
-    >
-      {label}
-    </span>
-  );
-};
+const SaveIndicator = ({ status }: { status: SaveStatus }) => (
+  <span role="status" className={`text-xs ${status === "error" ? "text-rose-500" : "text-neutral-500"}`}>
+    {{ idle: "", saving: "Saving...", saved: "Saved", error: "Not saved" }[status as "idle" | "saving" | "saved" | "error"]}
+  </span>
+);

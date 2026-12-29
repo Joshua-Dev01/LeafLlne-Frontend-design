@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Undo2, Redo2, Heading2, ListOrdered, Quote } from "lucide-react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -16,6 +18,8 @@ export default function RichTextEditor({
   onChange,
   placeholder = "Start typing your notes here…",
 }: RichTextEditorProps) {
+  const [ask, setAsk] = useState<"link" | "image" | null>(null);
+  const [url, setUrl] = useState("");
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -26,7 +30,7 @@ export default function RichTextEditor({
     editorProps: {
       attributes: {
         class:
-          "prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[300px] text-neutral-800 dark:text-neutral-100",
+          "focus:outline-none min-h-[360px] text-sm leading-7 text-neutral-800 dark:text-neutral-100 [&_h2]:text-xl [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:border-[#d16bcc] [&_blockquote]:pl-4 [&_pre]:bg-neutral-100 dark:[&_pre]:bg-[#131313] [&_pre]:rounded-lg [&_pre]:p-3 [&_a]:text-[#d16bcc] [&_a]:underline [&_img]:max-w-full",
       },
     },
     onUpdate: ({ editor }) => onChange(editor.getHTML()),
@@ -43,19 +47,25 @@ export default function RichTextEditor({
 
   if (!editor) return null;
 
-  const addImage = () => {
-    const url = window.prompt("Image URL");
-    if (url) editor.chain().focus().setImage({ src: url }).run();
-  };
-
-  const addLink = () => {
-    const url = window.prompt("Link URL");
-    if (url) editor.chain().focus().setLink({ href: url }).run();
+  const apply = () => {
+    const value = url.trim();
+    if (value && ask === "image") editor.chain().focus().setImage({ src: value }).run();
+    if (value && ask === "link") {
+      if (editor.state.selection.empty) editor.chain().focus().insertContent({ type: "text", text: value, marks: [{ type: "link", attrs: { href: value } }] }).run();
+      else editor.chain().focus().setLink({ href: value }).run();
+    }
+    setAsk(null);
+    setUrl("");
   };
 
   return (
-    <div className="rounded-xl border border-neutral-200 dark:border-[#2e2b30] bg-white dark:bg-[#1c1b1b] overflow-hidden">
-      <div className="flex items-center gap-1 px-3 py-2 border-b border-neutral-100 dark:border-[#2e2b30]">
+    <div className="rounded-xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1d1d1d] overflow-hidden">
+      <div className="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-neutral-100 dark:border-white/10">
+        <ToolbarButton onClick={() => editor.chain().focus().undo().run()}><Undo2 className="w-4 h-4" /></ToolbarButton>
+        <ToolbarButton onClick={() => editor.chain().focus().redo().run()}><Redo2 className="w-4 h-4" /></ToolbarButton>
+        <ToolbarButton active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><Heading2 className="w-4 h-4" /></ToolbarButton>
+        <ToolbarButton active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered className="w-4 h-4" /></ToolbarButton>
+        <ToolbarButton active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}><Quote className="w-4 h-4" /></ToolbarButton>
         <ToolbarButton
           active={editor.isActive("bold")}
           onClick={() => editor.chain().focus().toggleBold().run()}
@@ -75,7 +85,7 @@ export default function RichTextEditor({
           <List className="w-4 h-4" />
         </ToolbarButton>
         <div className="w-px h-5 bg-neutral-200 dark:bg-[#2e2b30] mx-1" />
-        <ToolbarButton active={editor.isActive("link")} onClick={addLink}>
+        <ToolbarButton active={editor.isActive("link")} onClick={() => setAsk("link")}>
           <Link2 className="w-4 h-4" />
         </ToolbarButton>
         <ToolbarButton
@@ -84,12 +94,20 @@ export default function RichTextEditor({
         >
           <Code2 className="w-4 h-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={addImage}>
+        <ToolbarButton onClick={() => setAsk("image")}>
           <ImageIcon className="w-4 h-4" />
         </ToolbarButton>
       </div>
 
-      <div className="px-4 py-4">
+      {ask && (
+        <div className="flex gap-2 px-3 py-2">
+          <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") apply(); if (e.key === "Escape") setAsk(null); }} placeholder={`Paste ${ask} address`} className="flex-1 min-w-0 rounded-lg bg-neutral-100 dark:bg-[#131313] px-3 py-1.5 text-sm outline-none dark:text-white" />
+          <button type="button" onClick={apply} className="text-sm text-[#d16bcc] cursor-pointer">Add</button>
+          <button type="button" onClick={() => setAsk(null)} className="text-sm text-neutral-500 cursor-pointer">Cancel</button>
+        </div>
+      )}
+
+      <div className="px-5 py-4">
         <EditorContent editor={editor} />
       </div>
     </div>
@@ -108,7 +126,7 @@ const ToolbarButton = ({
   <button
     type="button"
     onClick={onClick}
-    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${
+    className={`w-8 h-8 flex items-center justify-center rounded-lg cursor-pointer transition ${
       active ? "bg-violet-100 dark:bg-[#9d4edd]/15 text-[#4b0082] dark:text-[#9d4edd]" : "text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-[#262525]"
     }`}
   >
