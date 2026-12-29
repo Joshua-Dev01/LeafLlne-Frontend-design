@@ -54,10 +54,10 @@ export default function NotesGridView({ notes, onEdit, onDelete }: Props) {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2, delay: i * 0.02 }}
-            className="rounded-2xl border border-neutral-200 dark:border-purple-900/30 bg-white dark:bg-black p-4 flex flex-col gap-3 hover:border-purple-300 dark:hover:border-purple-500/40 transition-colors"
+            className="rounded-2xl border border-neutral-200 dark:border-white/5 bg-white dark:bg-[#1d1d1d] p-5 flex flex-col gap-3 hover:border-[#d16bcc]/60 transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
-              <span className="w-9 h-9 flex-shrink-0 rounded-lg bg-purple-100 dark:bg-purple-500/15 text-purple-600 dark:text-purple-300 flex items-center justify-center">
+              <span className="w-12 h-12 flex-shrink-0 rounded-2xl bg-neutral-100 dark:bg-[#131313] text-[#d16bcc] flex items-center justify-center">
                 {fileIcon(note.fileType)}
               </span>
 

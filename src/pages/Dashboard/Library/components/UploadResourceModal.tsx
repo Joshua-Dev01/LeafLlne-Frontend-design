@@ -186,7 +186,7 @@ export const UploadResourceModal = ({
     touched && show ? "border-red-400 focus:border-red-500 focus:ring-red-500/20" : "";
 
   return (
-    <ModalShell open={open} onClose={close} className="sm:max-w-3xl">
+    <ModalShell drawer open={open} onClose={close} className="sm:max-w-3xl">
       <div className="flex items-start justify-between gap-3 p-5 pb-3 border-b border-neutral-100 dark:border-neutral-900">
         <div>
           <h2 className="font-semibold text-lg text-neutral-900 dark:text-white">

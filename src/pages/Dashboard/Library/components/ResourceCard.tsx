@@ -29,8 +29,8 @@ export const ResourceCard = ({ resource: r, onOpen, onToggleBookmark, showStatus
       onClick={() => onOpen(r._id)}
       className={cn(
         "group flex flex-col rounded-2xl cursor-pointer transition overflow-hidden",
-        "bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800",
-        "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 hover:shadow-lg hover:shadow-violet-500/5",
+        "bg-white dark:bg-[#1d1d1d] border border-neutral-200 dark:border-white/5",
+        "hover:border-[#d16bcc]/60",
       )}
     >
       <div className="p-4 flex-1 flex flex-col gap-3">
@@ -123,7 +123,7 @@ export const ResourceCard = ({ resource: r, onOpen, onToggleBookmark, showStatus
 };
 
 export const ResourceCardSkeleton = () => (
-  <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] overflow-hidden animate-pulse">
+  <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#1d1d1d] overflow-hidden animate-pulse">
     <div className="p-4 space-y-3">
       <div className="h-5 w-28 rounded-md bg-neutral-200 dark:bg-neutral-800" />
       <div className="h-4 w-4/5 rounded bg-neutral-200 dark:bg-neutral-800" />

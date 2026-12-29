@@ -148,34 +148,34 @@
 
 /* Scrollbar track (background) */
 ::-webkit-scrollbar-track {
-  background: #f0f0f0;   /* light gray for light mode */
+  background: #f3e8ff;   /* soft violet track for light mode */
   border-radius: 10px;
 }
 
 /* Scrollbar thumb (the draggable part) */
 ::-webkit-scrollbar-thumb {
-  background: #2f009e;   /* Tailwind blue-500 */
+  background: #f56bcc;   /* lighter Leafline purple (--color-violet-500) */
   border-radius: 10px;
-  border: 2px solid #f0f0f0; /* optional padding around thumb */
+  border: 2px solid #f3e8ff;
 }
 
 /* Thumb hover */
 ::-webkit-scrollbar-thumb:hover {
-  background: #270081;   /* darker blue on hover */
+  background: #f596d0;   /* deeper hover state (--color-violet-600) */
 }
 
-/* Use a CSS class for dark mode or prefer Tailwind dark variant */
+/* Dark mode */
 .dark ::-webkit-scrollbar-track {
-  background: #111;      /* dark background */
+  background: #14111a;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #2b0091;   /* nice blue for dark mode */
-  border: 2px solid #111;
+  background: #fc8af2;   /* lighter purple for dark mode */
+  border: 2px solid #14111a;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #2563eb;
+  background: #ffaee0;
 }
 
 

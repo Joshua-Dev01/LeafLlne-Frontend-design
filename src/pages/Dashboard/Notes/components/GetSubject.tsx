@@ -20,7 +20,6 @@ import { Link } from "react-router-dom";
 
 import { getSubjects } from "../api/subject.api";
 import type { Subject } from "../types/Note";
-import { Skeleton } from "../../../../components/ui/skeleton";
 import LoadingError from "../../../../components/errors/LoadingError";
 
 import {
@@ -29,11 +28,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu";
-import SubjectsSummary from "./SubjectSummary";
+import AddSubjectModal from "./AddSubjects/AddSubjects";
+import { PageHeader, SearchBar, EmptyPanel, CardsSkeleton, useDebounced, card } from "../LeafUI";
 import DeleteSubject from "./delete/DeleteSubject";
 import EditSubject from "./edit/EditSubject";
 import { RiDeleteBin4Fill } from "react-icons/ri";
-import { EmptyState } from "../../../../components/Empty/EmptyState";
 
 const ICON_MAP: { match: RegExp; icon: typeof Dna }[] = [
   { match: /^BIO/i, icon: Dna },
@@ -47,8 +46,8 @@ const ICON_MAP: { match: RegExp; icon: typeof Dna }[] = [
 ];
 
 // Single purple/black/white palette — icon just varies, color doesn't.
-const ICON_BG = "bg-purple-100 dark:bg-purple-500/10";
-const ICON_FG = "text-purple-600 dark:text-purple-400";
+const ICON_BG = "bg-neutral-100 dark:bg-[#131313]";
+const ICON_FG = "text-[#d16bcc]";
 
 const getSubjectVisual = (code: string) => {
   const found = ICON_MAP.find((entry) => entry.match.test(code));
@@ -78,48 +77,27 @@ const SubjectsList = () => {
   const [isDeleteOpen, setDeleteOpen] = useState(false);
   const [isEditOpen, setEditOpen] = useState(false);
 
-  const totalCourses = data?.length || 0;
-  const totalUnits =
-    data?.reduce((acc, subject) => acc + Number(subject.unit || 0), 0) || 0;
+  const [search, setSearch] = useState("");
+  const totalUnits = data?.reduce((acc, s) => acc + Number(s.unit || 0), 0) || 0;
+  const query = useDebounced(search);
+  const searching = query !== search;
+  const shown = data?.filter((s) => `${s.name} ${s.code}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <div>
-      <SubjectsSummary
-        totalCourses={totalCourses}
-        totalUnits={totalUnits}
-        loading={isLoading}
-      />
+    <div className="space-y-4">
+      <PageHeader title="Subjects" subtitle={data?.length ? `${data.length} enrolled, ${totalUnits} units` : "Organise your notes by the courses you take"} action={data?.length ? <AddSubjectModal /> : undefined} />
+      <SearchBar value={search} onChange={setSearch} placeholder="Search subjects..." />
 
       {isError ? (
         <div className="mt-6">
           <LoadingError onRetry={refetch} />
         </div>
-      ) : isLoading ? (
-        <motion.div
-          className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.3 }}
-        >
-          {[...Array(6)].map((_, i) => (
-            <div
-              key={i}
-              className="p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-11 w-11 rounded-xl" />
-                <Skeleton className="h-5 w-16 rounded-full" />
-              </div>
-              <Skeleton className="h-5 w-32" />
-              <Skeleton className="h-4 w-40" />
-              <Skeleton className="h-9 w-full rounded-lg" />
-            </div>
-          ))}
-        </motion.div>
+      ) : isLoading || searching ? (
+        <CardsSkeleton />
       ) : data?.length === 0 ? (
-        <div className="flex justify-center items-center py-10">
-          <EmptyState />
-        </div>
+        <EmptyPanel icon={BookOpen} title="No subjects yet" text="Add a course to start collecting its notes." action={<AddSubjectModal />} />
+      ) : shown?.length === 0 ? (
+        <EmptyPanel icon={BookOpen} title="No matching subjects" text="Try another name or course code." />
       ) : (
         <motion.div
           className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
@@ -127,17 +105,17 @@ const SubjectsList = () => {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.5 }}
         >
-          {data?.map((subject) => {
+          {shown?.map((subject) => {
             const { icon: Icon, bg, fg } = getSubjectVisual(subject.code);
 
             return (
               <motion.div
                 key={subject._id}
-                className="group relative bg-white dark:bg-black border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm hover:shadow-lg hover:border-purple-300 dark:hover:border-purple-500/40 hover:-translate-y-0.5 transition-all duration-300"
+                className={`${card} group relative p-6 hover:border-[#d16bcc]/60 transition-colors`}
                 whileHover={{ scale: 1.005 }}
               >
                 <div className="flex items-start justify-between">
-                  <div className={`h-11 w-11 rounded-xl flex items-center justify-center ${bg}`}>
+                  <div className={`h-14 w-14 rounded-2xl flex items-center justify-center ${bg}`}>
                     <Icon className={`w-5 h-5 ${fg}`} />
                   </div>
 
@@ -190,7 +168,7 @@ const SubjectsList = () => {
 
                 <div className="mt-4 w-full bg-neutral-100 dark:bg-neutral-800 h-1.5 rounded-full overflow-hidden">
                   <motion.div
-                    className="bg-gradient-to-r from-purple-500 to-purple-700 h-1.5 rounded-full"
+                    className="bg-[#a2509f] h-1.5 rounded-full"
                     initial={{ width: 0 }}
                     animate={{ width: `${subject.progress}%` }}
                     transition={{ duration: 0.8, ease: "easeOut" }}
@@ -212,9 +190,9 @@ const SubjectsList = () => {
 
                 <Link
                   to={`/dashboard/notes/viewNotes/${subject._id}`}
-                  className="mt-5 w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-purple-200  text-purple-900 transition-colors"
+                  className="mt-5 w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#d16bcc] bg-[#a2509f] text-white! hover:bg-[#b25aae] transition-colors"
                 >
-                  Select & Continue
+                  Open notes
                   <ArrowRight className="w-4 h-4" />
                 </Link>
               </motion.div>

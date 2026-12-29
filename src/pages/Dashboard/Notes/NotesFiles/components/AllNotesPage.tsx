@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
+import { PageHeader, SearchBar, EmptyPanel, CardsSkeleton, useDebounced } from "../../LeafUI";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Search,
-  Plus,
   FileText,
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
   Check,
+  ChevronDown,
   LayoutGrid,
   Rows3,
 } from "lucide-react";
@@ -46,23 +47,26 @@ const SORT_OPTIONS: SortOption[] = [
 ];
 
 export default function AllNotesPage() {
-  const [subjectFilter, setSubjectFilter] = useState<string | undefined>(undefined);
+  const { subjectId } = useParams();
+  const [subjectFilter, setSubjectFilter] = useState<string | undefined>(subjectId);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortOption>(SORT_OPTIONS[0]);
-  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
+  const [viewMode, setViewMode] = useState<"table" | "grid">("grid");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editTarget, setEditTarget] = useState<Note | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
 
   const { data: subjects } = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["notes", "all", subjectFilter, search, page, sort.sortBy, sort.order],
+  const query = useDebounced(search).trim();
+
+  const { data, isLoading, isPlaceholderData } = useQuery({
+    queryKey: ["notes", "all", subjectFilter, query, page, sort.sortBy, sort.order],
     queryFn: () =>
       getAllNotes({
         subjectId: subjectFilter,
-        search,
+        search: query,
         page,
         limit: PAGE_SIZE,
         sortBy: sort.sortBy,
@@ -72,6 +76,8 @@ export default function AllNotesPage() {
   });
 
   const notes = data?.notes ?? [];
+  const busy = isLoading || isPlaceholderData || query !== search.trim();
+  const courseName = subjects?.find((s) => s._id === subjectFilter)?.name ?? "All courses";
   const totalPages = data?.totalPages ?? 1;
   const totalNotes = data?.total ?? 0;
 
@@ -90,38 +96,27 @@ export default function AllNotesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-black dark:text-white">Study Notes</h1>
-          <p className="text-neutral-500 dark:text-neutral-400 text-sm mt-1">
-            Manage your academic insights and research materials.
-          </p>
-          <div className="flex gap-2 mt-3 items-center flex-wrap">
-            <span className="flex items-center gap-1.5 text-xs bg-purple-600 text-white px-3 py-1.5 rounded-full font-semibold">
-              <FileText className="w-3.5 h-3.5" />
-              {totalNotes} {totalNotes === 1 ? "Note" : "Notes"}
-            </span>
-          </div>
-        </div>
+      <PageHeader title="Study Notes" subtitle={totalNotes ? `${totalNotes} ${totalNotes === 1 ? "note" : "notes"} across your courses` : "Your lecture notes, summaries and files"} action={<AddNoteModal subjectId={subjectFilter} />} />
 
-        <div className="flex items-center gap-2">
-          <AddNoteModal />
-        </div>
-      </div>
+      <SearchBar value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search notes..." />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative max-w-sm flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Search your workspace…"
-            className="w-full pl-9 pr-3 py-2.5 text-sm rounded-full border border-neutral-200 dark:border-purple-900/30 bg-neutral-50 dark:bg-[#111111] text-neutral-900 dark:text-white outline-none focus:border-purple-300 dark:focus:border-purple-500"
-          />
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button className="mr-auto flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-50 dark:bg-[#292929] text-neutral-700 dark:text-neutral-200">
+              {courseName}
+              <ChevronDown className="w-4 h-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="rounded-xl bg-white dark:bg-[#1d1d1d] border border-neutral-200 dark:border-white/10 min-w-[220px] max-h-72 overflow-y-auto">
+            {[{ _id: undefined, name: "All courses" }, ...(subjects ?? [])].map((s) => (
+              <DropdownMenuItem key={s._id ?? "all"} onClick={() => { setSubjectFilter(s._id); setPage(1); }} className="flex justify-between gap-2 px-4 py-2 text-sm cursor-pointer">
+                {s.name}
+                {subjectFilter === s._id && <Check className="w-4 h-4 text-[#d16bcc]" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <div className="flex items-center gap-1 p-1 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#141414]">
           <button
@@ -176,37 +171,10 @@ export default function AllNotesPage() {
         </DropdownMenu>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <FilterPill
-          label="All"
-          active={!subjectFilter}
-          onClick={() => {
-            setSubjectFilter(undefined);
-            setPage(1);
-          }}
-        />
-        {(subjects ?? []).map((s) => (
-          <FilterPill
-            key={s._id}
-            label={s.name}
-            active={subjectFilter === s._id}
-            onClick={() => {
-              setSubjectFilter(s._id);
-              setPage(1);
-            }}
-          />
-        ))}
-      </div>
-
-      {isLoading ? (
-        <NotesTableSkeleton />
+      {busy ? (
+        viewMode === "grid" ? <CardsSkeleton /> : <NotesTableSkeleton />
       ) : notes.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 dark:border-purple-900/30 p-14 flex flex-col items-center text-center text-neutral-400 gap-3">
-          <Plus className="w-6 h-6" />
-          <p className="text-sm">
-            {subjectFilter || search ? "No notes match this filter yet." : "No notes yet — create your first one."}
-          </p>
-        </div>
+        <EmptyPanel icon={FileText} title={subjectFilter || search ? "No matching notes" : "No notes yet"} text={subjectFilter || search ? "Try another course or search term." : "Write a note or upload a file to get started."} action={<AddNoteModal subjectId={subjectFilter} />} />
       ) : viewMode === "grid" ? (
         <NotesGridView
           notes={notes}
@@ -224,7 +192,7 @@ export default function AllNotesPage() {
         />
       )}
 
-      {!isLoading && notes.length > 0 && (
+      {!busy && notes.length > 0 && (
         <div className="flex items-center justify-between flex-wrap gap-3">
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Showing <span className="font-semibold text-neutral-800 dark:text-white">{(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, totalNotes)}</span> of{" "}
@@ -274,24 +242,3 @@ export default function AllNotesPage() {
     </div>
   );
 }
-
-const FilterPill = ({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) => (
-  <button
-    onClick={onClick}
-    className={`text-sm px-4 py-1.5 rounded-full font-medium transition ${
-      active
-        ? "bg-black dark:bg-purple-600 text-white"
-        : "bg-neutral-100 dark:bg-white/5 text-neutral-500 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-white/10"
-    }`}
-  >
-    {label}
-  </button>
-);

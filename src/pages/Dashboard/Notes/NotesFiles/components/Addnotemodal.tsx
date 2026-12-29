@@ -1,17 +1,13 @@
 import { useState } from "react";
-import { Modal, Select } from "antd";
+import { Select } from "antd";
+import { useNavigate } from "react-router-dom";
+import { StepDrawer, primaryBtn, field } from "../../LeafUI";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { motion } from "framer-motion";
-import { FileText, UploadCloud } from "lucide-react";
-import { RiCloseLine } from "react-icons/ri";
+import { UploadCloud, PenLine } from "lucide-react";
 
 import { createNoteApi } from "../api/notesFlies.api";
 import { getSubjects } from "../../api/subject.api";
 import { handleResponse } from "../../../../../utils/handleErrors";
-import { Input } from "../../../../../components/ui/input";
-import AddButton from "../../../../../components/Button/Button";
-import { useTheme } from "../../../../../context/theme";
-
 interface AddNoteModalProps {
   /** Pre-selected subject (used from a subject's own notes page). If omitted,
    * a course dropdown is shown so the user can pick one (unified notes view). */
@@ -19,8 +15,8 @@ interface AddNoteModalProps {
 }
 
 const AddNoteModal = ({ subjectId: fixedSubjectId }: AddNoteModalProps) => {
-  const { theme } = useTheme();
-  const isDark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const navigate = useNavigate();
+  const [step, setStep] = useState<1 | 2>(1);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -76,26 +72,12 @@ const AddNoteModal = ({ subjectId: fixedSubjectId }: AddNoteModalProps) => {
 
   return (
     <>
-      <div onClick={() => setOpen(true)}>
-        <AddButton />
-      </div>
+      <button type="button" onClick={() => { setStep(1); setOpen(true); }} className={primaryBtn}>Add Note</button>
 
-      <Modal
-        open={open}
-        onCancel={() => setOpen(false)}
-        footer={null}
-        styles={{ content: { backgroundColor: isDark ? "#1c1b1b" : "#fff" } }}
-        closeIcon={
-          <span className="text-black dark:text-gray-200 text-lg">
-            <RiCloseLine className="!text-black dark:!text-gray-200 text-lg" />
-          </span>
-        }
-      >
-        <div className="flex items-center gap-3 mb-6">
-          <FileText className="text-blue-400 w-6 h-6" />
-          <h2 className="text-xl dark:text-white text-black font-semibold">Add New Note</h2>
-        </div>
-
+      <StepDrawer open={open} title="Add Note" step={step} detail="Note details" onClose={() => setOpen(false)} choices={[
+          { icon: PenLine, title: "Write a Note", text: "Type it in the LeafLine editor.", onClick: () => navigate("/dashboard/notes/new") },
+          { icon: UploadCloud, title: "Upload a File", text: "Save a PDF, image or document to a course.", onClick: () => setStep(2) },
+        ]}>
         <form onSubmit={handleSubmit} className="space-y-4">
           {!fixedSubjectId && (
             <div>
@@ -113,21 +95,21 @@ const AddNoteModal = ({ subjectId: fixedSubjectId }: AddNoteModalProps) => {
 
           <div>
             <label className="text-gray-500 dark:text-gray-400 font-medium text-sm block mb-1">Title</label>
-            <Input
+            <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Chapter 3 — Cell Structure"
-              className="shadow-lg bg-gray-100 dark:!bg-[#262525] border border-white/20 dark:border-[#3a3740] !text-black dark:!text-white rounded-xl px-4 py-2 focus:ring-2 focus:ring-blue-500 transition"
+              className={field}
             />
           </div>
 
           <div>
             <label className="text-gray-500 dark:text-gray-400 font-medium text-sm block mb-1">Description</label>
-            <Input
+            <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional short summary"
-              className="shadow-lg bg-gray-100 dark:!bg-[#262525] border border-white/20 dark:border-[#3a3740] !text-black dark:!text-white rounded-xl px-4 py-2 focus:ring-2 focus:ring-indigo-500 transition"
+              className={field}
             />
           </div>
 
@@ -148,26 +130,11 @@ const AddNoteModal = ({ subjectId: fixedSubjectId }: AddNoteModalProps) => {
             />
           </div>
 
-          <div className="flex justify-end gap-4 mt-6">
-            <motion.button
-              type="button"
-              onClick={() => setOpen(false)}
-              whileHover={{ scale: 1.05 }}
-              className="px-6 py-2 rounded-md bg-red-800 !text-white font-medium shadow-md hover:bg-red-700 transition cursor-pointer"
-            >
-              Cancel
-            </motion.button>
-            <motion.button
-              type="submit"
-              disabled={isPending}
-              whileHover={{ scale: 1.05 }}
-              className="px-6 py-2 rounded-md bg-blue-950 !text-white font-medium shadow-md hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer"
-            >
-              {isPending ? "Uploading..." : "Add Note"}
-            </motion.button>
-          </div>
+          <button type="submit" disabled={isPending} className={primaryBtn}>
+            {isPending ? "Uploading..." : "Add Note"}
+          </button>
         </form>
-      </Modal>
+        </StepDrawer>
     </>
   );
 };

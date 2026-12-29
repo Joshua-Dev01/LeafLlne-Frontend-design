@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "../../../../lib/utils";
@@ -16,12 +17,14 @@ export const ModalShell = ({
   children,
   className,
   zIndex = "z-50",
+  drawer,
 }: {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   className?: string;
   zIndex?: string;
+  drawer?: boolean;
 }) => {
   useEffect(() => {
     if (!open) return;
@@ -36,27 +39,41 @@ export const ModalShell = ({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open && !drawer) return null;
   return (
-    <div
+    <AnimatePresence>
+      {open && (
+    <motion.div
+      initial={drawer ? { opacity: 0 } : false}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
       className={cn(
-        "fixed inset-0 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4",
+        "fixed inset-0 flex bg-black/50 backdrop-blur-sm",
+        drawer ? "justify-end" : "items-end sm:items-center justify-center p-0 sm:p-4",
         zIndex,
       )}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       role="dialog"
       aria-modal="true"
     >
-      <div
+      <motion.div
+        initial={drawer ? { x: "100%" } : false}
+        animate={{ x: 0 }}
+        exit={drawer ? { x: "100%" } : undefined}
+        transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
         className={cn(
           "w-full bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 shadow-2xl",
-          "rounded-t-2xl sm:rounded-2xl max-h-[94vh] overflow-hidden flex flex-col",
+          "overflow-hidden flex flex-col",
+          drawer ? "h-full sm:rounded-l-3xl" : "rounded-t-2xl sm:rounded-2xl max-h-[94vh]",
           className,
         )}
       >
         {children}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 

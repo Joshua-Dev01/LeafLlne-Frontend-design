@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { StepDrawer, primaryBtn } from "../../LeafUI";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Hash, Layers, X, Plus, Loader2 } from "lucide-react";
+import { BookOpen, Hash, Layers, Plus, Loader2, PenLine } from "lucide-react";
 
 import type { CreateSubjectPayload } from "../../types/Note";
 import { addSubjectApi } from "../../api/subject.api";
@@ -61,6 +62,8 @@ const AddSubjectModal = ({ onSuccess }: AddSubjectModalProps) => {
   const [errors, setErrors] = useState<FormErrors>({});
 
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [step, setStep] = useState<1 | 2>(1);
 
   const { mutate, isPending } = useMutation({
     mutationFn: (payload: CreateSubjectPayload) => addSubjectApi(payload),
@@ -113,59 +116,17 @@ const AddSubjectModal = ({ onSuccess }: AddSubjectModalProps) => {
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-sm bg-purple-600 hover:bg-purple-700 cursor-pointer! text-white! text-sm font-semibold transition-colors"
+        onClick={() => { setStep(1); setOpen(true); }}
+        className={`${primaryBtn} flex items-center gap-2`}
       >
         <Plus className="w-4 h-4 " />
         Add Subject
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            key="overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/50 backdrop-blur-sm"
-            onClick={handleClose}
-          >
-            <motion.div
-              key="modal"
-              initial={{ opacity: 0, y: 16, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.97 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-md rounded-2xl overflow-hidden bg-white dark:bg-black border border-neutral-200 dark:border-purple-900/30 shadow-2xl"
-            >
-              {/* ── Header ─────────────────────────────────────── */}
-              <div className="flex items-center justify-between px-6 py-5 border-b border-neutral-100 dark:border-purple-900/20">
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-500/15 text-purple-600 dark:text-purple-300 flex items-center justify-center flex-shrink-0">
-                    <BookOpen className="w-4 h-4" />
-                  </span>
-                  <div>
-                    <p className="text-[10px] font-semibold tracking-wider uppercase text-purple-600 dark:text-purple-400">
-                      Academic Record
-                    </p>
-                    <h2 className="font-semibold text-base text-neutral-900 dark:text-white leading-tight">
-                      Add New Subject
-                    </h2>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10 hover:text-neutral-700 dark:hover:text-white transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* ── Form ───────────────────────────────────────── */}
+      <StepDrawer open={open} title="Add Subject" step={step} detail="Subject details" onClose={handleClose} choices={[
+          { icon: BookOpen, title: "Add Subject", text: "Create a course with its code and credit units.", onClick: () => setStep(2) },
+          { icon: PenLine, title: "Write a Note", text: "Open the editor and start writing.", onClick: () => navigate("/dashboard/notes/new") },
+        ]}>
               <form onSubmit={handleSubmit} noValidate>
                 <div className="px-6 py-6 space-y-5">
                   <Field
@@ -251,10 +212,7 @@ const AddSubjectModal = ({ onSuccess }: AddSubjectModalProps) => {
                   </button>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </StepDrawer>
     </>
   );
 };
