@@ -295,3 +295,17 @@
     @apply bg-background text-foreground;
   }
 }
+/* Pointer cursor on everything clickable (left unlayered so it beats the resets) */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"],
+[role^="menuitem"]:not([data-disabled]),
+select:not(:disabled),
+summary,
+input:is([type="checkbox"], [type="radio"], [type="date"], [type="file"]):not(:disabled),
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}

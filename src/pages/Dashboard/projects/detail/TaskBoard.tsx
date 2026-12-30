@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Circle,
   LayoutGrid,
   ListChecks,
@@ -16,18 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "../../../../lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "../../../../components/ui/dropdown-menu";
+import { Menu, MenuChoices, MenuItem } from "../components/menu";
 import { EmptyBlock, fieldClass } from "../../Library/components/LibraryBits";
 import { useTaskMutations, useTasks } from "../api/useProject";
 import { Avatar, ConfirmDialog } from "../components/Bits";
@@ -65,9 +55,6 @@ const PRIORITY_RANK: Record<string, number> = {
   medium: 1,
   low: 2,
 };
-
-const iconBtn =
-  "relative inline-flex items-center gap-2 h-10 px-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500";
 
 interface Props {
   projectId: string;
@@ -121,8 +108,8 @@ const TaskCard = ({
       }}
       className={cn(
         "group rounded-xl border p-3.5 space-y-2.5 bg-white dark:bg-[#171717] transition-all",
-        "border-neutral-200 dark:border-neutral-800 hover:border-violet-300 dark:hover:border-violet-500/50 hover:shadow-md",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500",
+        "border-neutral-200 dark:border-neutral-800 hover:border-[#a2509f]/40 dark:hover:border-[#a2509f]/50 hover:shadow-md",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2509f]",
         writable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
       )}
     >
@@ -354,7 +341,7 @@ export const TaskBoard = ({
         action={
           <button
             onClick={() => refetch()}
-            className="text-sm font-medium text-violet-600 hover:underline cursor-pointer"
+            className="text-sm font-medium text-[#a2509f] hover:underline cursor-pointer"
           >
             Try again
           </button>
@@ -385,7 +372,7 @@ export const TaskBoard = ({
               className={cn(
                 "h-8 px-2.5 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 transition cursor-pointer",
                 layout === k
-                  ? "bg-white dark:bg-[#1c1c1c] text-violet-700 dark:text-violet-300 shadow-sm"
+                  ? "bg-white dark:bg-[#1c1c1c] text-[#a2509f] dark:text-[#d16bcc] shadow-sm"
                   : "text-neutral-500",
               )}
             >
@@ -416,122 +403,45 @@ export const TaskBoard = ({
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {/* Filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className={iconBtn} aria-label="Filter tasks">
-                <SlidersHorizontal className="w-4 h-4" />
-                <span className="hidden sm:inline">Filter</span>
-                {activeFilters > 0 && (
-                  <span className="min-w-5 h-5 px-1 rounded-full bg-violet-600 text-white text-[11px] font-semibold flex items-center justify-center">
-                    {activeFilters}
-                  </span>
-                )}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>Filter by</DropdownMenuLabel>
+          <Menu
+            label="Filter tasks"
+            trigger={<><SlidersHorizontal className="w-4 h-4" /> Filter{activeFilters > 0 && ` (${activeFilters})`}</>}
+          >
+            <MenuChoices
+              title="Status"
+              value={statusFilter || ALL}
+              onChange={(v) => setStatusFilter(v === ALL ? "" : (v as TaskStatus))}
+              options={[{ value: ALL, label: "Any status" }, ...COLUMNS.map((c) => ({ value: c, label: STATUS_META[c].label }))]}
+            />
+            <MenuChoices
+              title="Assignee"
+              value={assignee || ALL}
+              onChange={(v) => setAssignee(v === ALL ? "" : v)}
+              options={[
+                { value: ALL, label: "Everyone" },
+                { value: "none", label: "Unassigned" },
+                ...members.map((m) => ({ value: m._id, label: m.isMe ? `${m.name} (you)` : m.name })),
+              ]}
+            />
+            <MenuChoices
+              title="Priority"
+              value={priority || ALL}
+              onChange={(v) => setPriority(v === ALL ? "" : (v as TaskPriority))}
+              options={[
+                { value: ALL, label: "Any priority" },
+                ...(Object.keys(PRIORITY_META) as TaskPriority[]).map((k) => ({ value: k, label: PRIORITY_META[k].label })),
+              ]}
+            />
+            {filtersActive && (
+              <MenuItem onSelect={clearFilters}>
+                <X className="w-4 h-4" /> Clear filters
+              </MenuItem>
+            )}
+          </Menu>
 
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Status</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={statusFilter || ALL}
-                    onValueChange={(v) =>
-                      setStatusFilter(v === ALL ? "" : (v as TaskStatus))
-                    }
-                  >
-                    <DropdownMenuRadioItem value={ALL}>
-                      Any status
-                    </DropdownMenuRadioItem>
-                    {COLUMNS.map((s) => (
-                      <DropdownMenuRadioItem key={s} value={s}>
-                        {STATUS_META[s].label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Assignee</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
-                  <DropdownMenuRadioGroup
-                    value={assignee || ALL}
-                    onValueChange={(v) => setAssignee(v === ALL ? "" : v)}
-                  >
-                    <DropdownMenuRadioItem value={ALL}>
-                      Everyone
-                    </DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="none">
-                      Unassigned
-                    </DropdownMenuRadioItem>
-                    {members.map((m) => (
-                      <DropdownMenuRadioItem key={m._id} value={m._id}>
-                        {m.isMe ? `${m.name} (you)` : m.name}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Priority</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={priority || ALL}
-                    onValueChange={(v) =>
-                      setPriority(v === ALL ? "" : (v as TaskPriority))
-                    }
-                  >
-                    <DropdownMenuRadioItem value={ALL}>
-                      Any priority
-                    </DropdownMenuRadioItem>
-                    {(Object.keys(PRIORITY_META) as TaskPriority[]).map((p) => (
-                      <DropdownMenuRadioItem key={p} value={p}>
-                        {PRIORITY_META[p].label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              {filtersActive && (
-                <>
-                  <DropdownMenuSeparator />
-                  <button
-                    onClick={clearFilters}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-sm font-medium text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-500/10 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" /> Clear filters
-                  </button>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Sort */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className={iconBtn} aria-label="Sort tasks">
-                <ArrowUpDown className="w-4 h-4" />
-                <span className="hidden sm:inline">Sort</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={sort}
-                onValueChange={(v) => setSort(v as SortKey)}
-              >
-                {SORT_OPTIONS.map((o) => (
-                  <DropdownMenuRadioItem key={o.value} value={o.value}>
-                    {o.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Menu label="Sort tasks" trigger={<><ArrowUpDown className="w-4 h-4" /> Sort</>}>
+            <MenuChoices title="Sort by" value={sort} onChange={(v) => setSort(v as SortKey)} options={SORT_OPTIONS} />
+          </Menu>
         </div>
       </div>
 
@@ -548,7 +458,7 @@ export const TaskBoard = ({
             writable && (
               <button
                 onClick={() => onAddTask("not-started")}
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-sm font-medium text-white bg-[#4b0082] hover:bg-[#5d1a8e] dark:bg-[#9d4edd] cursor-pointer"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-sm font-medium text-white bg-[#a2509f] hover:bg-[#8f438c] cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Add task
               </button>
@@ -562,7 +472,7 @@ export const TaskBoard = ({
           action={
             <button
               onClick={clearFilters}
-              className="text-sm font-medium text-violet-600 hover:underline cursor-pointer"
+              className="text-sm font-medium text-[#a2509f] hover:underline cursor-pointer"
             >
               Clear filters
             </button>
@@ -592,7 +502,7 @@ export const TaskBoard = ({
                   "rounded-2xl p-3 space-y-3 transition-colors",
                   "bg-neutral-100/70 dark:bg-white/[0.04]",
                   overCol === col &&
-                    "bg-violet-100/80 dark:bg-violet-500/10 ring-2 ring-violet-400/60",
+                    "bg-[#a2509f]/10 dark:bg-[#a2509f]/10 ring-2 ring-[#a2509f]/60",
                 )}
               >
                 <header className="flex items-center justify-between px-1">
@@ -626,7 +536,7 @@ export const TaskBoard = ({
                     className={cn(
                       "rounded-xl border border-dashed px-3 py-6 text-center text-xs transition-colors",
                       overCol === col
-                        ? "border-violet-400 text-violet-600 dark:text-violet-300"
+                        ? "border-[#a2509f] text-[#a2509f] dark:text-[#d16bcc]"
                         : "border-neutral-300 dark:border-neutral-700 text-neutral-400",
                     )}
                   >
@@ -637,7 +547,7 @@ export const TaskBoard = ({
                 {writable && (
                   <button
                     onClick={() => onAddTask(col)}
-                    className="w-full h-9 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-white dark:hover:bg-white/10 transition cursor-pointer"
+                    className="w-full h-9 rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium text-neutral-500 hover:text-[#a2509f] dark:hover:text-[#d16bcc] hover:bg-white dark:hover:bg-white/10 transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add task
                   </button>
@@ -650,35 +560,18 @@ export const TaskBoard = ({
         /* ── Table layout ── */
         <div className="space-y-3">
           {writable && selectedTasks.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 px-3 py-2">
-              <span className="text-sm font-semibold text-violet-800 dark:text-violet-200">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#a2509f]/40 dark:border-[#a2509f]/30 bg-[#a2509f]/10 dark:bg-[#a2509f]/10 px-3 py-2">
+              <span className="text-sm font-semibold text-[#a2509f] dark:text-[#d16bcc]">
                 {selectedTasks.length} selected
               </span>
               <div className="ml-auto flex items-center gap-1.5">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button className="h-8 px-3 rounded-lg text-xs font-semibold bg-white dark:bg-[#1c1c1c] border border-violet-200 dark:border-violet-500/30 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-500/20 cursor-pointer">
-                      Move to…
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    {COLUMNS.map((st) => (
-                      <button
-                        key={st}
-                        onClick={() => bulkMove(st)}
-                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-sm text-left hover:bg-neutral-100 dark:hover:bg-white/10 cursor-pointer"
-                      >
-                        <span
-                          className={cn(
-                            "w-2 h-2 rounded-full",
-                            STATUS_META[st].dot,
-                          )}
-                        />
-                        {STATUS_META[st].label}
-                      </button>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <Menu label="Move selected tasks" triggerClassName="h-8 text-xs" trigger={<>Move to <ChevronDown className="w-3.5 h-3.5" /></>}>
+                  {COLUMNS.map((st) => (
+                    <MenuItem key={st} onSelect={() => bulkMove(st)}>
+                      {STATUS_META[st].label}
+                    </MenuItem>
+                  ))}
+                </Menu>
                 {deletable.length > 0 && (
                   <button
                     onClick={() => setConfirmBulkDelete(true)}
@@ -708,7 +601,7 @@ export const TaskBoard = ({
                           checked={allSelected}
                           onChange={toggleAll}
                           aria-label="Select all tasks"
-                          className="w-4 h-4 accent-violet-600 cursor-pointer"
+                          className="w-4 h-4 accent-[#a2509f] cursor-pointer"
                         />
                       </th>
                     )}
@@ -755,9 +648,9 @@ export const TaskBoard = ({
                           }
                         }}
                         className={cn(
-                          "cursor-pointer border-b border-neutral-200 dark:border-neutral-800 last:border-b-0 hover:bg-neutral-50 dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500 transition-colors",
+                          "cursor-pointer border-b border-neutral-200 dark:border-neutral-800 last:border-b-0 hover:bg-neutral-50 dark:hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#a2509f] transition-colors",
                           selected.has(t._id) &&
-                            "bg-violet-50/70 dark:bg-violet-500/[0.07]",
+                            "bg-[#a2509f]/10 dark:bg-[#a2509f]/[0.07]",
                         )}
                       >
                         {writable && (
@@ -770,7 +663,7 @@ export const TaskBoard = ({
                               checked={selected.has(t._id)}
                               onChange={() => toggleOne(t._id)}
                               aria-label={`Select "${t.title}"`}
-                              className="w-4 h-4 accent-violet-600 cursor-pointer"
+                              className="w-4 h-4 accent-[#a2509f] cursor-pointer"
                             />
                           </td>
                         )}
@@ -852,26 +745,24 @@ export const TaskBoard = ({
                           )}
                         </td>
                         <td className="px-4 py-3 pr-4 align-middle">
-                          <select
-                            value={t.status}
-                            disabled={!writable}
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => e.stopPropagation()}
-                            onChange={(e) =>
-                              move(t._id, e.target.value as TaskStatus)
-                            }
-                            aria-label="Task status"
-                            className={cn(
-                              "h-8 rounded-lg px-2 text-xs font-semibold border-0 outline-none cursor-pointer disabled:cursor-not-allowed",
-                              STATUS_META[t.status].chip,
+                          <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            {writable ? (
+                              <Menu
+                                label="Task status"
+                                triggerClassName="h-8 px-2.5 text-xs"
+                                trigger={<>{STATUS_META[t.status].label} <ChevronDown className="w-3.5 h-3.5" /></>}
+                              >
+                                <MenuChoices
+                                  title="Status"
+                                  value={t.status}
+                                  onChange={(v) => move(t._id, v as TaskStatus)}
+                                  options={COLUMNS.map((c) => ({ value: c, label: STATUS_META[c].label }))}
+                                />
+                              </Menu>
+                            ) : (
+                              <span className="text-xs text-neutral-500">{STATUS_META[t.status].label}</span>
                             )}
-                          >
-                            {COLUMNS.map((s) => (
-                              <option key={s} value={s}>
-                                {STATUS_META[s].label}
-                              </option>
-                            ))}
-                          </select>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -882,7 +773,7 @@ export const TaskBoard = ({
             {writable && (
               <button
                 onClick={() => onAddTask("not-started")}
-                className="w-full h-11 inline-flex items-center justify-center gap-1.5 border-t border-neutral-200 dark:border-neutral-800 text-sm font-medium text-neutral-500 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-neutral-50 dark:hover:bg-white/[0.04] transition cursor-pointer"
+                className="w-full h-11 inline-flex items-center justify-center gap-1.5 border-t border-neutral-200 dark:border-neutral-800 text-sm font-medium text-neutral-500 hover:text-[#a2509f] dark:hover:text-[#d16bcc] hover:bg-neutral-50 dark:hover:bg-white/[0.04] transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Add task
               </button>

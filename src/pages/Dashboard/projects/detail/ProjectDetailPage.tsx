@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Link,
   useNavigate,
@@ -8,11 +8,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
+  ChevronDown,
   ArrowLeft,
-  CalendarClock,
-  ChevronRight,
   Copy,
-  Globe2,
   Lock,
   MoreHorizontal,
   Pencil,
@@ -24,7 +22,6 @@ import {
 import { cn } from "../../../../lib/utils";
 import {
   EmptyBlock,
-  GhostButton,
   PrimaryButton,
 } from "../../Library/components/LibraryBits";
 import {
@@ -36,18 +33,11 @@ import {
 import {
   Avatar,
   ConfirmDialog,
-  ProgressBar,
-  ProjectIcon,
-  StatusChip,
 } from "../components/Bits";
 import { ProjectFormModal } from "../components/ProjectFormModal";
 import type { TaskStats, TaskStatus } from "../interface/ProjectType";
-import {
-  COLOR_STYLES,
-  TONE_TEXT,
-  dueInfo,
-  fmtDate,
-} from "../utils/projectTheme";
+import { fmtDate } from "../utils/projectTheme";
+import { Menu, MenuChoices, MenuItem } from "../components/menu";
 import { ActivityTab, DiscussionTab, FilesTab } from "./EngageTabs";
 import { InviteModal, PeoplePanel } from "./PeoplePanel";
 import { TeamTable } from "./TeamTable";
@@ -141,18 +131,6 @@ const ProjectDetailPage = () => {
   const [editing, setEditing] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [menu]);
-
   const project = data?.project;
   // Progress follows the task list the moment you change a task.
   const stats = useMemo(
@@ -188,15 +166,7 @@ const ProjectDetailPage = () => {
 
   const isOwner = project.role === "owner";
   const writable = !project.archived;
-  const completed = stats.total > 0 && stats.completed === stats.total;
-  const status: TaskStatus = completed
-    ? "completed"
-    : stats.completed > 0 || stats.inProgress > 0
-      ? "in-progress"
-      : "not-started";
-  const due = dueInfo(project.deadline, completed);
-  const c = COLOR_STYLES[project.color];
-
+  
   // Clicking a task slides in the details panel; Edit hands off to the modal.
   const openTask = (id: string) => setDrawerTaskId(id);
   const editTask = (id: string) => {
@@ -216,160 +186,14 @@ const ProjectDetailPage = () => {
     { key: "activity", label: "Activity" },
   ];
 
-  const menuItem =
-    "w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 cursor-pointer";
-
   return (
-    <div className="max-w-[1400px] mx-auto space-y-5 pb-10">
-      {/* Breadcrumb + actions */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-2">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-sm text-neutral-500 min-w-0"
-          >
-            <Link
-              to="/dashboard/projects"
-              className="hover:text-violet-600 dark:hover:text-violet-300 shrink-0"
-            >
-              Projects
-            </Link>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-            <span className="shrink-0">{project.category}</span>
-            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-semibold text-neutral-900 dark:text-white truncate">
-              {project.title}
-            </span>
-          </nav>
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusChip status={status} />
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-neutral-100 dark:bg-white/10",
-                TONE_TEXT[due.tone],
-              )}
-            >
-              <CalendarClock className="w-3.5 h-3.5" />
-              {project.deadline ? due.label : "No deadline"}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300">
-              {project.visibility === "team" ? (
-                <Globe2 className="w-3.5 h-3.5" />
-              ) : (
-                <Lock className="w-3.5 h-3.5" />
-              )}
-              {project.visibility === "team" ? "Team project" : "Private"}
-            </span>
-            {project.archived && (
-              <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                <Archive className="w-3.5 h-3.5" /> Archived
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {isOwner && writable && project.visibility === "team" && (
-            <GhostButton onClick={() => setInviting(true)}>
-              <UserPlus className="w-4 h-4" /> Invite
-            </GhostButton>
-          )}
-          {writable && (
-            <PrimaryButton
-              onClick={() => addTask()}
-              className="shadow-lg shadow-violet-500/20"
-            >
-              <Plus className="w-4 h-4" /> Add task
-            </PrimaryButton>
-          )}
-          <div className="relative" ref={menuRef}>
-            <button
-              aria-label="Project actions"
-              aria-haspopup="menu"
-              aria-expanded={menu}
-              onClick={() => setMenu((m) => !m)}
-              className="w-10 h-10 rounded-lg flex items-center justify-center border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-white/5 cursor-pointer"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-            {menu && (
-              <div
-                role="menu"
-                className="absolute right-0 mt-2 w-52 z-30 rounded-xl py-1.5 bg-white dark:bg-[#1a1a1a] border border-neutral-200 dark:border-neutral-800 shadow-xl"
-              >
-                {isOwner && writable && (
-                  <button
-                    role="menuitem"
-                    className={menuItem}
-                    onClick={() => {
-                      setMenu(false);
-                      setEditing(true);
-                    }}
-                  >
-                    <Pencil className="w-4 h-4" /> Edit project
-                  </button>
-                )}
-                {isOwner && (
-                  <button
-                    role="menuitem"
-                    className={menuItem}
-                    onClick={() => {
-                      setMenu(false);
-                      duplicate.mutate(projectId, {
-                        onSuccess: (r) =>
-                          navigate(`/dashboard/projects/${r.project._id}`),
-                      });
-                    }}
-                  >
-                    <Copy className="w-4 h-4" /> Duplicate
-                  </button>
-                )}
-                {isOwner &&
-                  (project.archived ? (
-                    <button
-                      role="menuitem"
-                      className={menuItem}
-                      onClick={() => {
-                        setMenu(false);
-                        restore.mutate(projectId);
-                      }}
-                    >
-                      <RotateCcw className="w-4 h-4" /> Restore
-                    </button>
-                  ) : (
-                    <button
-                      role="menuitem"
-                      className={menuItem}
-                      onClick={() => {
-                        setMenu(false);
-                        archive.mutate(projectId);
-                      }}
-                    >
-                      <Archive className="w-4 h-4" /> Archive
-                    </button>
-                  ))}
-                {isOwner && (
-                  <button
-                    role="menuitem"
-                    className={cn(menuItem, "text-rose-600 dark:text-rose-400")}
-                    onClick={() => {
-                      setMenu(false);
-                      setConfirmDelete(true);
-                    }}
-                  >
-                    <Trash2 className="w-4 h-4" /> Delete project
-                  </button>
-                )}
-                {!isOwner && (
-                  <p className="px-3 py-2 text-xs text-neutral-500">
-                    Use the Team panel to leave this project.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+    <div className="max-w-5xl mx-auto space-y-6 py-2 pb-12">
+      <Link
+        to="/dashboard/projects"
+        className="flex md:hidden items-center gap-1.5 text-sm text-neutral-500"
+      >
+        <ArrowLeft className="w-4 h-4" /> Projects
+      </Link>
 
       {project.archived && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300/60 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
@@ -386,142 +210,107 @@ const ProjectDetailPage = () => {
         </div>
       )}
 
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111]">
-        <span
-          className={cn(
-            "absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b",
-            c.grad,
-          )}
-        />
-        <div className="p-4 sm:p-5 pl-6 sm:pl-7 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
-            {/* Identity */}
-            <div className="flex items-start gap-3.5 min-w-0 flex-1">
-              <ProjectIcon
-                icon={project.icon}
-                color={project.color}
-                size={44}
-              />
-              <div className="min-w-0">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-white break-words">
-                  {project.title}
-                </h1>
-                {project.description && (
-                  <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400 line-clamp-2 max-w-2xl">
-                    {project.description}
-                  </p>
-                )}
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="flex items-center -space-x-2">
-                    {project.members.slice(0, 5).map((m) => (
-                      <Avatar key={m._id} person={m} size={26} ring />
-                    ))}
-                    {project.members.length > 5 && (
-                      <span className="w-[26px] h-[26px] rounded-full ring-2 ring-white dark:ring-[#111111] bg-neutral-100 dark:bg-white/10 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300 flex items-center justify-center">
-                        +{project.members.length - 5}
-                      </span>
-                    )}
-                  </div>
-                  {isOwner && writable && project.visibility === "team" && (
-                    <button
-                      onClick={() => setInviting(true)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 text-xs font-semibold hover:underline cursor-pointer",
-                        c.text,
-                      )}
-                    >
-                      <UserPlus className="w-3.5 h-3.5" /> Invite
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Numbers */}
-            <dl className="grid grid-cols-4 gap-2 lg:w-[360px] shrink-0">
-              {[
-                { label: "Progress", value: `${stats.percent}%`, tone: c.soft },
-                {
-                  label: "Done",
-                  value: `${stats.completed}/${stats.total}`,
-                  tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
-                },
-                {
-                  label: "Active",
-                  value: String(stats.total - stats.completed),
-                  tone: "bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300",
-                },
-                {
-                  label: "Overdue",
-                  value: String(stats.overdue),
-                  tone:
-                    stats.overdue > 0
-                      ? "bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300"
-                      : "bg-neutral-100 text-neutral-500 dark:bg-white/5 dark:text-neutral-400",
-                },
-              ].map((m) => (
-                <div
-                  key={m.label}
-                  className={cn("rounded-xl px-3 py-2", m.tone)}
-                >
-                  <dd className="text-lg font-bold leading-tight">{m.value}</dd>
-                  <dt className="text-[11px] font-medium opacity-70">
-                    {m.label}
-                  </dt>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          {/* Progress strip */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1">
-              <ProgressBar
-                percent={stats.percent}
-                color={project.color}
-                height={6}
-                label="Project progress"
-              />
-            </div>
-            {project.deadline && (
-              <span className="text-xs text-neutral-500 font-mono whitespace-nowrap">
-                Target {fmtDate(project.deadline)}
-              </span>
+      {/* Project card */}
+      <section className="rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#111111] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold tracking-tight text-neutral-900 dark:text-white break-words">
+              {project.title}
+            </h1>
+            {project.description && (
+              <p className="mt-1 text-sm text-neutral-500 line-clamp-2 max-w-2xl">{project.description}</p>
             )}
           </div>
+          <Menu
+            label="Project actions"
+            triggerClassName="h-9 w-9 shrink-0 justify-center px-0"
+            trigger={<MoreHorizontal className="w-4 h-4" />}
+          >
+            {isOwner && writable && project.visibility === "team" && (
+              <MenuItem onSelect={() => setInviting(true)}>
+                <UserPlus className="w-4 h-4" /> Invite
+              </MenuItem>
+            )}
+            {isOwner && writable && (
+              <MenuItem onSelect={() => setEditing(true)}>
+                <Pencil className="w-4 h-4" /> Edit project
+              </MenuItem>
+            )}
+            {isOwner && (
+              <>
+                <MenuItem
+                  onSelect={() =>
+                    duplicate.mutate(projectId, {
+                      onSuccess: (r) => navigate(`/dashboard/projects/${r.project._id}`),
+                    })
+                  }
+                >
+                  <Copy className="w-4 h-4" /> Duplicate
+                </MenuItem>
+                {project.archived ? (
+                  <MenuItem onSelect={() => restore.mutate(projectId)}>
+                    <RotateCcw className="w-4 h-4" /> Restore
+                  </MenuItem>
+                ) : (
+                  <MenuItem onSelect={() => archive.mutate(projectId)}>
+                    <Archive className="w-4 h-4" /> Archive
+                  </MenuItem>
+                )}
+                <MenuItem onSelect={() => setConfirmDelete(true)}>
+                  <Trash2 className="w-4 h-4 text-red-500" />
+                  <span className="text-red-600 dark:text-red-400">Delete project</span>
+                </MenuItem>
+              </>
+            )}
+            {!isOwner && (
+              <p className="px-2.5 py-2 max-w-52 text-xs text-neutral-500">
+                Use the Team section to leave this project.
+              </p>
+            )}
+          </Menu>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-500">
+          <span>{stats.completed}/{stats.total} done</span>
+          <span>{stats.total - stats.completed} active</span>
+          <span className={cn(stats.overdue > 0 && "text-red-600 dark:text-red-400")}>{stats.overdue} overdue</span>
+          <span>{project.deadline ? `Target ${fmtDate(project.deadline)}` : "No deadline"}</span>
+          <div className="ml-auto flex -space-x-2">
+            {project.members.slice(0, 4).map((m) => (
+              <Avatar key={m._id} person={m} size={24} ring />
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center gap-3">
+          <div className="h-1 flex-1 rounded-full bg-neutral-200 dark:bg-white/10">
+            <div className="h-1 rounded-full bg-[#a2509f]" style={{ width: `${stats.percent}%` }} />
+          </div>
+          <span className="font-mono text-xs text-neutral-500">{stats.percent}%</span>
         </div>
       </section>
 
-      {/* Tabs */}
-      <div
-        role="tablist"
-        className="flex gap-1 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800"
-      >
-        {tabs.map((t) => (
+      {/* Section dropdown + main action */}
+      <div className="flex items-center justify-between gap-3">
+        <Menu
+          label="Choose a project section"
+          trigger={<>{tabs.find((t) => t.key === tab)?.label} <ChevronDown className="w-4 h-4" /></>}
+        >
+          <MenuChoices
+            title="Section"
+            value={tab}
+            onChange={(v) => setTab(v as Tab)}
+            options={tabs.map((t) => ({ value: t.key, label: t.label }))}
+          />
+        </Menu>
+        {writable && (
           <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "relative px-4 h-11 text-sm font-medium whitespace-nowrap transition cursor-pointer",
-              tab === t.key
-                ? "text-violet-700 dark:text-violet-300"
-                : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
-            )}
+            onClick={() => addTask()}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-sm font-medium text-white bg-[#a2509f] hover:bg-[#8f438c] cursor-pointer"
           >
-            {t.label}
-            {tab === t.key && (
-              <span
-                className={cn(
-                  "absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-gradient-to-r",
-                  c.grad,
-                )}
-              />
-            )}
+            <Plus className="w-4 h-4" /> Add task
           </button>
-        ))}
+        )}
       </div>
 
       {/* Tab content */}

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 
 import NoteCard from "./NoteCard";
 import type { NotesListResponse } from "../interface/notes";
@@ -15,9 +16,9 @@ type Props = {
 
 export default function NotesGrid({ subjectId }: Props) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery<NotesListResponse>({
     queryKey: ["notes", subjectId, search, page],
@@ -77,12 +78,8 @@ export default function NotesGrid({ subjectId }: Props) {
               <NoteCard
                 key={note._id}
                 note={note}
-                menuOpen={openMenuId === note._id}
-                onToggleMenu={() => setOpenMenuId(openMenuId === note._id ? null : note._id)}
-                onDelete={() => {
-                  onDelete(note._id);
-                  setOpenMenuId(null);
-                }}
+                onView={(n) => navigate(`/dashboard/notes/note/${n._id}`)}
+                onDelete={(n) => onDelete(n._id)}
               />
             ))
           ) : (

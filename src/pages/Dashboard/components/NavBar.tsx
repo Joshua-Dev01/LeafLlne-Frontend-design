@@ -15,6 +15,8 @@ import { useTheme } from "../../../context/theme";
 import LogoutButton from "../../../features/auth/logout/logout";
 import { useNotificationSummary } from "../notifications/hooks/useNotifications";
 import { NotificationDrawer } from "../notifications/components/NotificationDrawer";
+import { useResource } from "../Library/hooks/libraryHooks";
+import { useProject } from "../projects/api/useProject";
 import { useCurrentUser } from "../DashboardHome/hooks/Usecurrentuser";
 import { CreateSpaceDrawer } from "../../../components/space/CreateSpaceDrawer";
 
@@ -57,6 +59,41 @@ const NoteCrumbs = ({ pathname }: { pathname: string }) => {
           )}
         </span>
       ))}
+    </nav>
+  );
+};
+
+// Library pages: Library / resource title
+const LibraryCrumbs = () => {
+  const id = new URLSearchParams(useLocation().search).get("resource");
+  const resource = useResource(id).data;
+
+  if (!id) return <span className="font-medium text-neutral-900 dark:text-white">Library</span>;
+
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-3 min-w-0">
+      <Link to="/dashboard/library" replace className="text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
+        Library
+      </Link>
+      <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
+      <span className="truncate font-medium text-neutral-900 dark:text-white">{resource?.title ?? "…"}</span>
+    </nav>
+  );
+};
+
+// Project page: Projects / category / title
+const ProjectCrumbs = ({ id }: { id: string }) => {
+  const project = useProject(id).data?.project;
+
+  const slash = <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>;
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-3 min-w-0">
+      <Link to="/dashboard/projects" className="text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
+        Projects
+      </Link>
+      {project && <>{slash}<span className="shrink-0 text-neutral-500">{project.category}</span></>}
+      {slash}
+      <span className="truncate font-medium text-neutral-900 dark:text-white">{project?.title ?? "…"}</span>
     </nav>
   );
 };
@@ -117,7 +154,7 @@ const Navbar = () => {
           </div>
         )}
         <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
-        {section === "notes" ? <NoteCrumbs pathname={pathname} /> : <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>}
+        {section === "notes" ? <NoteCrumbs pathname={pathname} /> : section === "library" ? <LibraryCrumbs /> : section === "projects" ? pathname.split("/")[3] ? <ProjectCrumbs id={pathname.split("/")[3]} /> : <span className="font-medium text-neutral-900 dark:text-white">Projects</span> : <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>}
       </div>
 
       <div className="flex items-center gap-1 shrink-0">

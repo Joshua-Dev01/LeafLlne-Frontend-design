@@ -1,20 +1,21 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   FileText,
-  Info,
   Sparkles,
   Bookmark,
   Download,
   ExternalLink,
-  Eye,
   FileWarning,
   Flag,
   Link2,
   Loader2,
+  Maximize2,
+  MoreHorizontal,
   Trash2,
 } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import { cn } from "../../../../lib/utils";
 import { handleResponse } from "../../../../utils/handleErrors";
@@ -28,15 +29,13 @@ import {
 import type { PreviewResponse } from "../types/libraryTypes";
 import {
   CATEGORY_META,
-  compactNumber,
-  fileTypeLabel,
   formatBytes,
   timeAgo,
   downloadFromUrl,
   uploaderName,
 } from "../utils/libraryUtils";
 import { Skeleton } from "../../../../components/ui/skeleton";
-import { card, primaryBtn } from "../../Notes/LeafUI";
+import { card } from "../../Notes/LeafUI";
 import { AiPanel } from "./AiPanel";
 import {
   GhostButton,
@@ -45,6 +44,9 @@ import {
   StatusBadge,
 } from "./LibraryBits";
 import { ReportDialog } from "./ReportDialog";
+
+const menuItem =
+  "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-neutral-700 dark:text-neutral-200 cursor-pointer select-none outline-none data-[highlighted]:bg-neutral-100 dark:data-[highlighted]:bg-white/5 data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed";
 
 /* ── Document viewer ── */
 const Viewer = ({
@@ -56,7 +58,7 @@ const Viewer = ({
   loading: boolean;
   failed: boolean;
 }) => {
-  const frame = "w-full h-full rounded-xl bg-white";
+  const frame = "w-full h-full rounded-2xl bg-white";
 
   if (loading)
     return (
@@ -82,23 +84,17 @@ const Viewer = ({
 
   const src = preview.previewMode === "office" ? preview.viewerUrl : preview.url;
   return (
-    <div className="h-full flex flex-col gap-2">
-      <iframe
-        title={preview.fileName}
-        src={src}
-        className={cn(frame, "flex-1 border border-neutral-200 dark:border-neutral-800")}
-      />
-      <a
-        href={preview.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="self-end inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-[#4b0082] dark:hover:text-[#d9b8ff]"
-      >
-        <ExternalLink className="w-3.5 h-3.5" /> Open in new tab
-      </a>
-    </div>
+    <iframe
+      title={preview.fileName}
+      src={src}
+      allowFullScreen
+      className={frame}
+    />
   );
 };
+
+const iconBtn =
+  "h-10 w-10 shrink-0 flex items-center justify-center rounded-full cursor-pointer text-neutral-600 dark:text-neutral-300 hover:bg-black/5 dark:hover:bg-white/10";
 
 /* ── Page ── */
 interface Props {
@@ -110,7 +106,8 @@ export const ResourcePage = ({ resourceId, onClose }: Props) => {
   const { data: r, isLoading, isError } = useResource(resourceId);
   const previewQ = usePreview(resourceId);
   const bookmark = useToggleBookmark();
-  const [tab, setTab] = useState<"document" | "details" | "ai">("document");
+  const [tab, setTab] = useState<"document" | "ai">("document");
+  const viewerRef = useRef<HTMLElement>(null);
   const [reporting, setReporting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -152,10 +149,12 @@ export const ResourcePage = ({ resourceId, onClose }: Props) => {
   const meta = r ? CATEGORY_META[r.category] : null;
   const isApproved = r?.status === "approved";
   const canAskAi = isApproved || r?.isOwner;
+  const extraTags =
+    r?.tags?.filter((t) => t.toLowerCase() !== r.subject?.toLowerCase()) ?? [];
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4 pb-10">
-      <button type="button" onClick={onClose} className="flex items-center gap-1.5 text-sm cursor-pointer text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
+    <div className="max-w-4xl mx-auto space-y-6 py-2 pb-12">
+      <button type="button" onClick={onClose} className="flex md:hidden items-center gap-1.5 text-sm cursor-pointer text-neutral-500 hover:text-neutral-900 dark:hover:text-white">
         <ArrowLeft className="w-4 h-4" /> Back to Library
       </button>
 
@@ -171,135 +170,162 @@ export const ResourcePage = ({ resourceId, onClose }: Props) => {
         </div>
       ) : (
         <>
-          <header className={`${card} p-5 sm:p-6 space-y-4`}>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {r.courseCode && (
-                      <span className="rounded-md px-2 py-1 font-mono font-medium bg-violet-50 text-[#4b0082] dark:bg-[#9d4edd]/15 dark:text-[#d9b8ff]">
-                        {r.courseCode}
-                        {r.subject ? ` · ${r.subject}` : ""}
-                      </span>
-                    )}
-                    {meta && (
-                      <span className="rounded-md px-2 py-1 bg-neutral-100 dark:bg-[#1f1f1f] text-neutral-600 dark:text-neutral-300">
-                        {meta.label}
-                      </span>
-                    )}
-                    {!isApproved && <StatusBadge status={r.status} />}
-                    {r.session && <span className="text-neutral-500">{r.session} session</span>}
-                    {r.level && <span className="text-neutral-500">{r.level} Level</span>}
-                  </div>
-            <h1 className="text-2xl font-semibold leading-snug text-neutral-900 dark:text-white">{r.title}</h1>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-neutral-500">
-                <span className="inline-flex items-center gap-2">
-                  <PersonAvatar resource={r} size={28} />
-                  <span>
-                    <span className="font-medium text-neutral-800 dark:text-neutral-100">
-                      {uploaderName(r)}
-                    </span>{" "}
-                    · {timeAgo(r.createdAt)}
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Eye className="w-4 h-4" /> {compactNumber(r.viewCount)} views
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Bookmark className="w-4 h-4" /> {compactNumber(r.bookmarkCount)} saves
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Download className="w-4 h-4" /> {compactNumber(r.downloadCount)}
-                </span>
-                {r.pageCount ? <span>{r.pageCount} pages</span> : null}
-                <span className="font-mono text-xs">
-                  {fileTypeLabel(r.fileType)} · {formatBytes(r.fileSize)}
-                </span>
-              </div>
-
-              {/* Actions */}
-              <div className="flex flex-wrap items-center gap-2">
-                {r.canDownload ? (
-                  <button type="button" className={`${primaryBtn} inline-flex items-center gap-2`} onClick={handleDownload} disabled={downloading}>
-                    {downloading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Download className="w-4 h-4" />
-                    )}
-                    Download ({formatBytes(r.fileSize)})
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center h-10 px-3 rounded-lg text-xs bg-neutral-100 dark:bg-[#1f1f1f] text-neutral-500">
-                    Downloads disabled by uploader
-                  </span>
-                )}
-                {isApproved && (
-                  <GhostButton onClick={() => bookmark.mutate(r._id)}>
-                    <Bookmark
-                      className={cn(
-                        "w-4 h-4",
-                        r.isBookmarked && "fill-[#4b0082] text-[#4b0082] dark:fill-[#9d4edd] dark:text-[#9d4edd]",
-                      )}
-                    />
-                    {r.isBookmarked ? "Saved" : "Save"}
-                  </GhostButton>
-                )}
-                {isApproved && (
-                  <GhostButton onClick={handleShare}>
-                    <Link2 className="w-4 h-4" /> Share
-                  </GhostButton>
-                )}
-                <div className="ml-auto flex items-center gap-2">
-                  {r.isOwner && (
-                    <GhostButton
-                      onClick={() => setConfirmDelete(true)}
-                      className="text-red-600 dark:text-red-400"
-                    >
-                      <Trash2 className="w-4 h-4" /> Delete
-                    </GhostButton>
+          <header className="space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+                  {r.courseCode && (
+                    <span className="font-mono font-medium text-[#a2509f] dark:text-[#d16bcc]">
+                      {r.courseCode}
+                    </span>
                   )}
-                  {isApproved && !r.isOwner && (
-                    <button
-                      onClick={() => setReporting(true)}
-                      className="inline-flex items-center gap-1.5 text-sm text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                    >
-                      <Flag className="w-4 h-4" /> Report
-                    </button>
-                  )}
+                  {[meta?.label]
+                    .filter(Boolean)
+                    .map((x, i) => (
+                      <span key={i}>· {x}</span>
+                    ))}
+                  {!isApproved && <StatusBadge status={r.status} />}
                 </div>
+                <h1 className="text-lg font-semibold tracking-tight text-neutral-900 dark:text-white break-words">
+                  {r.title}
+                </h1>
               </div>
 
-{r.status === "rejected" && r.rejectionReason && (
-                <p className="text-sm rounded-lg px-3 py-2 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                  <strong>Not approved:</strong> {r.rejectionReason}
-                </p>
-              )}
-</header>
+              <DropdownMenu.Root modal={false}>
+                <DropdownMenu.Trigger
+                  aria-label="Resource actions"
+                  className="h-9 w-9 shrink-0 flex items-center justify-center rounded-md border border-neutral-200 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/5 data-[state=open]:border-[#a2509f] cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#a2509f]/50"
+                >
+                  {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <MoreHorizontal className="w-4 h-4" />}
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    align="end"
+                    sideOffset={6}
+                    className="z-50 w-56 rounded-lg border border-neutral-200 dark:border-white/10 bg-white dark:bg-[#0b0b0b] p-1 shadow-xl shadow-black/10 dark:shadow-black/60"
+                  >
+                    <DropdownMenu.Item
+                      className={menuItem}
+                      disabled={!r.canDownload || downloading}
+                      onSelect={handleDownload}
+                    >
+                      <Download className="w-4 h-4" />
+                      {r.canDownload ? "Download" : "Downloads disabled"}
+                      <span className="ml-auto font-mono text-[11px] text-neutral-400">
+                        {formatBytes(r.fileSize)}
+                      </span>
+                    </DropdownMenu.Item>
+                    {isApproved && (
+                      <>
+                        <DropdownMenu.Item className={menuItem} onSelect={() => bookmark.mutate(r._id)}>
+                          <Bookmark
+                            className={cn("w-4 h-4", r.isBookmarked && "fill-[#a2509f] text-[#a2509f]")}
+                          />
+                          {r.isBookmarked ? "Remove from saved" : "Save"}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item className={menuItem} onSelect={handleShare}>
+                          <Link2 className="w-4 h-4" /> Copy share link
+                        </DropdownMenu.Item>
+                      </>
+                    )}
+                    {(r.isOwner || isApproved) && (
+                      <>
+                        <DropdownMenu.Separator className="my-1 h-px bg-neutral-200 dark:bg-white/10" />
+                        <DropdownMenu.Item
+                          className={cn(menuItem, "text-red-600 dark:text-red-400 data-[highlighted]:bg-red-50 dark:data-[highlighted]:bg-red-500/10")}
+                          onSelect={() => (r.isOwner ? setConfirmDelete(true) : setReporting(true))}
+                        >
+                          {r.isOwner ? <Trash2 className="w-4 h-4" /> : <Flag className="w-4 h-4" />}
+                          {r.isOwner ? "Delete" : "Report"}
+                        </DropdownMenu.Item>
+                      </>
+                    )}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            </div>
 
-          <div role="tablist" className="flex gap-2">
-            {([["document", "Document", FileText], ["details", "Details", Info], ["ai", "AI tools", Sparkles]] as const).map(([key, label, Icon]) => (
-              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm cursor-pointer ${tab === key ? "bg-[#a2509f] text-white!" : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/5"}`}>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
+              <PersonAvatar resource={r} size={20} />
+              <span className="font-medium text-neutral-800 dark:text-neutral-100">{uploaderName(r)}</span>
+              <span>· {timeAgo(r.createdAt)}</span>
+            </div>
+
+            {r.description && r.description.trim().toLowerCase() !== r.subject?.toLowerCase() && (
+              <p className="text-sm leading-6 whitespace-pre-wrap text-neutral-600 dark:text-neutral-400">
+                {r.description}
+              </p>
+            )}
+            {extraTags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {extraTags.map((t) => (
+                  <span key={t} className="text-xs rounded px-2 py-0.5 border border-neutral-200 dark:border-white/10 text-neutral-500">
+                    #{t}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {r.status === "rejected" && r.rejectionReason && (
+              <p className="text-sm rounded-md px-3 py-2 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                <strong>Not approved:</strong> {r.rejectionReason}
+              </p>
+            )}
+          </header>
+
+          <div role="tablist" className="flex w-fit gap-1 p-1 rounded-full bg-[#f0f4f9] dark:bg-[#1e1f20]">
+            {([["document", "Document", FileText], ["ai", "AI tools", Sparkles]] as const).map(([key, label, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={cn(
+                  "flex items-center gap-2 h-10 px-5 rounded-full text-sm font-medium transition cursor-pointer",
+                  tab === key
+                    ? "bg-white text-neutral-900 shadow-sm dark:bg-[#37393b] dark:text-white"
+                    : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
+                )}
+              >
                 <Icon className="w-4 h-4" /> {label}
               </button>
             ))}
           </div>
 
           {tab === "document" && (
-            <div className={`${card} h-[75vh] p-2`}>
-              <Viewer preview={previewQ.data} loading={previewQ.isLoading} failed={previewQ.isError} />
-            </div>
-          )}
-
-          {tab === "details" && (
-            <div className={`${card} p-5 sm:p-6 space-y-4`}>
-              <p className="text-sm leading-7 whitespace-pre-wrap text-neutral-600 dark:text-neutral-300">{r.description || "No description was added."}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {r.tags?.map((t) => (
-                  <span key={t} className="text-xs rounded-full px-2.5 py-1 bg-[#a2509f]/15 text-[#d16bcc]">#{t}</span>
-                ))}
+            <section ref={viewerRef} className="flex flex-col gap-2 rounded-3xl bg-[#f0f4f9] dark:bg-[#1e1f20] p-2 sm:p-3 h-[80vh]">
+              <div className="flex items-center gap-2 pl-3">
+                <FileText className="w-4 h-4 shrink-0 text-[#4285f4]" />
+                <p className="mr-auto min-w-0 truncate text-sm text-neutral-700 dark:text-neutral-200">
+                  {previewQ.data?.fileName ?? r.title}
+                </p>
+                <button
+                  type="button"
+                  aria-label="Full screen"
+                  className={iconBtn}
+                  onClick={() =>
+                    document.fullscreenElement
+                      ? document.exitFullscreen()
+                      : viewerRef.current?.requestFullscreen?.()
+                  }
+                >
+                  <Maximize2 className="w-4 h-4" />
+                </button>
+                {previewQ.data && (
+                  <a href={previewQ.data.url} target="_blank" rel="noopener noreferrer" aria-label="Open in new tab" className={iconBtn}>
+                    <ExternalLink className="w-4 h-4" />
+                  </a>
+                )}
               </div>
-            </div>
+              <div className="flex-1 min-h-0">
+                <Viewer preview={previewQ.data} loading={previewQ.isLoading} failed={previewQ.isError} />
+              </div>
+            </section>
           )}
 
           {/* Stays mounted so the chat and quiz survive switching tabs */}
-          <div className={tab === "ai" ? `${card} p-3` : "hidden"}>
+          <div className={tab === "ai" ? "block" : "hidden"}>
             {canAskAi ? <AiPanel key={r._id} resourceId={r._id} /> : <p className="text-sm text-neutral-500 p-4">AI tools are available once this resource is live.</p>}
           </div>
         </>

@@ -1,17 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CalendarCheck,
   CalendarPlus,
   CalendarX2,
+  ChevronDown,
+  Filter,
   Plus,
   Search,
   Users,
   WifiOff,
   X,
 } from "lucide-react";
-import { cn } from "../../../../lib/utils";
-import { EmptyBlock, GhostButton, PrimaryButton } from "../../Library/components/LibraryBits";
+import { Pagination } from "../../Library/components/LibraryBits";
 import { useDebounced } from "../../Library/hooks/libraryHooks";
 import {
   useEvents,
@@ -42,12 +43,12 @@ import {
   EventRow,
   EventRowSkeleton,
 } from "./EventCard";
-import { EventsPager } from "./EventBits";
-import { EventFilterMenu } from "./EventFilterMenu";
 import { EventFormModal } from "./EventFormModal";
+import { Menu, MenuChoices, MenuItem } from "../../projects/components/menu";
 
 type Tab = "discover" | "going" | "hosting" | "following" | "past";
 type View = "grid" | "list";
+const ALL = "__all__"; // radio items need a non-empty value
 
 export const EventsPage = () => {
   const navigate = useNavigate();
@@ -60,12 +61,24 @@ export const EventsPage = () => {
   const [when, setWhen] = useState("");
   const [sort, setSort] = useState<EventSort>("date");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(12);
+  const pageSize = 12;
   const [form, setForm] = useState<{ event?: EventItem } | null>(null);
 
   const q = useDebounced(search.trim());
   const hasFilters = !!(q || category || mode || when);
   const interest = useToggleInterest();
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const focusSearch = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
 
   /* ── Data ── */
   const range = useMemo(() => whenRange(when), [when]);
@@ -160,239 +173,175 @@ export const EventsPage = () => {
   const openEvent = (id: string) => navigate(`/dashboard/events/${id}`);
 
   /* ── Render pieces ── */
-  const emptyState = () => {
-    if (hasFilters)
-      return (
-        <EmptyBlock
-          icon={<Search className="w-5 h-5" />}
-          title="No events match your filters"
-          text="Try a different date or category, or clear the filters to see everything."
-          action={<GhostButton onClick={clearFilters}>Clear filters</GhostButton>}
-        />
-      );
-    const create = (
-      <PrimaryButton onClick={() => setForm({})}>
-        <Plus className="w-4 h-4" /> Create event
-      </PrimaryButton>
-    );
-    switch (tab) {
-      case "going":
-        return (
-          <EmptyBlock
-            icon={<CalendarCheck className="w-5 h-5" />}
-            title="You haven’t RSVP’d to anything yet"
-            text="Tap “I’m going” on an event and it will show up here."
-            action={<GhostButton onClick={() => changeTab("discover")}>Browse events</GhostButton>}
-          />
-        );
-      case "hosting":
-        return (
-          <EmptyBlock
-            icon={<CalendarPlus className="w-5 h-5" />}
-            title="You’re not hosting any events"
-            text="Run a study session, society meeting or a campus mixer and invite everyone."
-            action={create}
-          />
-        );
-      case "following":
-        return (
-          <EmptyBlock
-            icon={<Users className="w-5 h-5" />}
-            title="Nothing from organizers you follow"
-            text="Follow an organizer from any event page and their events will appear here."
-            action={<GhostButton onClick={() => changeTab("discover")}>Find organizers</GhostButton>}
-          />
-        );
-      case "past":
-        return (
-          <EmptyBlock
-            icon={<CalendarX2 className="w-5 h-5" />}
-            title="No past events yet"
-            text="Events that have finished will be listed here."
-          />
-        );
-      default:
-        return (
-          <EmptyBlock
-            icon={<CalendarPlus className="w-5 h-5" />}
-            title="No events coming up"
-            text="Nothing is scheduled right now. Be the first to host something."
-            action={create}
-          />
-        );
-    }
+  const create = { label: "Create event", run: () => setForm({}) };
+  const browse = { label: "Browse events", run: () => changeTab("discover") };
+  const EMPTY = {
+    discover: { icon: CalendarPlus, title: "No events yet", text: "Create an event to get started.", action: create },
+    going: { icon: CalendarCheck, title: "You haven’t RSVP’d yet", text: "Events you’re going to show up here.", action: browse },
+    hosting: { icon: CalendarPlus, title: "You’re not hosting any events", text: "Host a study session or a campus meet-up.", action: create },
+    following: { icon: Users, title: "Nothing from organizers you follow", text: "Follow an organizer to see their events.", action: browse },
+    past: { icon: CalendarX2, title: "No past events yet", text: "Finished events are listed here.", action: null },
   };
+  const empty = active.isError
+    ? { icon: WifiOff, title: "Couldn’t load events", text: "Check your connection and try again.", action: { label: "Try again", run: () => active.refetch() } }
+    : hasFilters
+      ? { icon: Search, title: "No events match", text: "Try a different search or clear the filters.", action: { label: "Clear filters", run: clearFilters } }
+      : EMPTY[tab];
 
-  const content = () => {
-    if (active.isLoading)
-      return view === "grid" ? (
-        <EventGrid>
-          {Array.from({ length: Math.min(pageSize, 8) }).map((_, i) => (
-            <EventCardSkeleton key={i} />
-          ))}
-        </EventGrid>
-      ) : (
-        <EventList>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <EventRowSkeleton key={i} />
-          ))}
-        </EventList>
-      );
+  // true while the user is still typing, or the new results haven't arrived
+  const loading = active.isLoading || search.trim() !== q || active.isPlaceholderData;
+  const showList = !loading && !active.isError && items.length > 0;
+  const Item = view === "grid" ? EventCard : EventRow;
+  const Wrap = view === "grid" ? EventGrid : EventList;
 
-    if (active.isError)
-      return (
-        <EmptyBlock
-          icon={<WifiOff className="w-5 h-5" />}
-          title="Couldn’t load events"
-          text="Check your connection and try again."
-          action={<GhostButton onClick={() => active.refetch()}>Try again</GhostButton>}
-        />
-      );
-
-    if (!items.length) return emptyState();
-
-    const Item = view === "grid" ? EventCard : EventRow;
-    const Wrap = view === "grid" ? EventGrid : EventList;
-    return (
-      <div className={cn("transition-opacity", active.isFetching && "opacity-60")}>
-        <Wrap>
-          {items.map((e) => (
-            <Item
-              key={e.id}
-              event={e}
-              onOpen={openEvent}
-              onToggleInterest={(id) => interest.mutate(id)}
-            />
-          ))}
-        </Wrap>
-      </div>
-    );
-  };
-
-  const showPager = !active.isLoading && !active.isError && items.length > 0;
+  const choices = <T extends string>(options: readonly { value: T; label: string }[]) =>
+    options.map((o) => ({ value: o.value || ALL, label: o.label }));
+  const pick = (v: string) => (v === ALL ? "" : v);
+  const filterCount = [category, mode, when].filter(Boolean).length + (tab !== "discover" ? 1 : 0);
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-6 pb-10 px-1">
+    <div className="max-w-6xl mx-auto space-y-6 py-2 pb-12">
       {/* ── Header ── */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-neutral-900 dark:text-white">
+      <header className="flex flex-wrap items-center gap-6">
+        <svg aria-hidden="true" viewBox="0 0 100 80" className="hidden sm:block w-24 h-20 fill-none stroke-neutral-300 dark:stroke-neutral-600">
+          <path d="M5 52 50 30l45 22-45 24Z" />
+          <path d="M5 52v3l45 24 45-24v-3" />
+          <path d="M28 20h44v34H28Z" className="stroke-[#a2509f]" />
+          <path d="M28 30h44M39 15v10M61 15v10M38 40h6M48 40h6M58 40h6" className="stroke-[#a2509f]" />
+        </svg>
+        <div className="mr-auto space-y-1">
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-neutral-900 dark:text-white">
             Events
+            {showList && (
+              <span className="rounded-full bg-neutral-100 dark:bg-white/10 px-2 py-0.5 font-mono text-xs text-neutral-500">
+                {total}
+              </span>
+            )}
           </h1>
-          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 max-w-xl">
-            See what’s happening on campus, RSVP in a tap, and host your own.
-          </p>
+          <p className="text-sm text-neutral-500">See what’s happening on campus and host your own</p>
         </div>
-        <PrimaryButton onClick={() => setForm({})}>
+        {tab === "discover" && (
+          <Menu
+            label="Sort events"
+            trigger={<>Sort by: {SORT_OPTIONS.find((o) => o.value === sort)?.label} <ChevronDown className="w-4 h-4" /></>}
+          >
+            <MenuChoices
+              title="Sort by"
+              value={sort}
+              onChange={(v) => resetPage(setSort)(v as EventSort)}
+              options={choices(SORT_OPTIONS)}
+            />
+          </Menu>
+        )}
+        <button
+          onClick={() => setForm({})}
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-sm font-medium text-white bg-[#a2509f] hover:bg-[#8f438c] cursor-pointer"
+        >
           <Plus className="w-4 h-4" /> Create event
-        </PrimaryButton>
-      </div>
+        </button>
+      </header>
 
-      {/* ── Toolbar ── */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 min-w-0">
-          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400 pointer-events-none" />
+      <div className="space-y-2">
+        {/* ── Search bar with filters ── */}
+        <div className="flex items-center gap-3 h-12 rounded-xl bg-neutral-100 dark:bg-[#1c1c1c] pl-4 pr-2 focus-within:ring-1 focus-within:ring-[#a2509f]">
+          <Search className="w-4 h-4 shrink-0 text-neutral-500" />
           <input
+            ref={searchRef}
             value={search}
             onChange={(e) => resetPage(setSearch)(e.target.value)}
-            placeholder="Search events, places or hosts"
+            placeholder="Search events..."
             aria-label="Search events"
-            className={cn(
-              "w-full h-16 rounded-md pl-14 pr-11 text-base outline-none border transition-colors placeholder:text-neutral-500",
-              "bg-white dark:bg-[#111111] border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white",
-              "focus:border-[#7c3aed]",
-            )}
+            className="min-w-0 flex-1 bg-transparent text-sm text-neutral-900 dark:text-white outline-none"
           />
           {search && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => resetPage(setSearch)("")}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
-            >
+            <button aria-label="Clear search" onClick={() => resetPage(setSearch)("")} className="p-1.5 text-neutral-500 cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           )}
-        </div>
-
-        <EventFilterMenu
-          onReset={() => {
-            clearFilters();
-            setSort("date");
-            setTab("discover");
-            setView("grid");
-          }}
-          sections={[
-            {
-              label: "Show",
-              value: tab,
-              initial: "discover",
-              onChange: (t) => changeTab(t as Tab),
-              options: [
+          <Menu
+            label="Filter events"
+            triggerClassName="h-9 px-2.5 border-transparent"
+            trigger={<><Filter className="w-4 h-4" />{filterCount > 0 && <span className="text-xs">{filterCount}</span>}</>}
+          >
+            <MenuChoices
+              title="Show"
+              value={tab}
+              onChange={(v) => changeTab(v as Tab)}
+              options={[
                 { value: "discover", label: "Discover" },
-                { value: "going", label: going.data ? `Going (${goingAll.length})` : "Going" },
-                { value: "hosting", label: mine.data ? `Hosting (${hostingAll.length})` : "Hosting" },
+                { value: "going", label: "Going" },
+                { value: "hosting", label: "Hosting" },
                 { value: "following", label: "Following" },
                 { value: "past", label: "Past" },
-              ],
-            },
-            {
-              label: "Category",
-              value: category,
-              initial: "",
-              onChange: resetPage(setCategory),
-              options: [{ value: "", label: "All" }, ...EVENT_CATEGORIES.map((c) => ({ value: c, label: c }))],
-            },
-            ...(tab !== "past"
-              ? [{ label: "Date", value: when, initial: "", onChange: resetPage(setWhen), options: WHEN_OPTIONS }]
-              : []),
-            { label: "Format", value: mode, initial: "", onChange: resetPage(setMode), options: MODE_OPTIONS },
-            ...(tab === "discover"
-              ? [{ label: "Sort by", value: sort, initial: "date", onChange: (v: string) => resetPage(setSort)(v as EventSort), options: SORT_OPTIONS }]
-              : []),
-            {
-              label: "Layout",
-              value: view,
-              initial: "grid",
-              onChange: (v: string) => setView(v as View),
-              options: [
-                { value: "grid", label: "Grid" },
-                { value: "list", label: "List" },
-              ],
-            },
-          ]}
-        />
-      </div>
+              ]}
+            />
+            <MenuChoices
+              title="Category"
+              value={category || ALL}
+              onChange={(v) => resetPage(setCategory)(pick(v))}
+              options={[{ value: ALL, label: "All" }, ...EVENT_CATEGORIES.map((c) => ({ value: c, label: c }))]}
+            />
+            {tab !== "past" && (
+              <MenuChoices title="Date" value={when || ALL} onChange={(v) => resetPage(setWhen)(pick(v))} options={choices(WHEN_OPTIONS)} />
+            )}
+            <MenuChoices title="Format" value={mode || ALL} onChange={(v) => resetPage(setMode)(pick(v))} options={choices(MODE_OPTIONS)} />
+            <MenuChoices
+              title="Layout"
+              value={view}
+              onChange={(v) => setView(v as View)}
+              options={[{ value: "grid", label: "Grid" }, { value: "list", label: "List" }]}
+            />
+            {hasFilters && (
+              <MenuItem onSelect={clearFilters}>
+                <X className="w-4 h-4" /> Clear filters
+              </MenuItem>
+            )}
+          </Menu>
+          <span aria-hidden="true" className="hidden sm:flex gap-1">
+            {[navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl", "F"].map((k) => (
+              <kbd key={k} className="min-w-6 rounded border border-neutral-300 dark:border-white/10 px-1.5 py-0.5 text-center text-[11px] text-neutral-500">
+                {k}
+              </kbd>
+            ))}
+          </span>
+        </div>
 
-      {(tab !== "discover" || hasFilters) && (
-        <div className="flex items-center gap-3 text-sm">
-          {tab !== "discover" && (
-            <span className="font-medium capitalize text-neutral-600 dark:text-neutral-300">{tab} events</span>
-          )}
-          {hasFilters && (
-            <button type="button" onClick={clearFilters} className="font-medium text-[#4b0082] dark:text-[#d9b8ff] hover:underline cursor-pointer">
-              Clear filters
-            </button>
+        {/* ── Results ── */}
+        <div className="relative overflow-hidden rounded-xl bg-neutral-50 dark:bg-[#141414] p-5 min-h-[360px]">
+          {loading ? (
+            <Wrap>
+              {Array.from({ length: 6 }).map((_, i) =>
+                view === "grid" ? <EventCardSkeleton key={i} /> : <EventRowSkeleton key={i} />,
+              )}
+            </Wrap>
+          ) : showList ? (
+            <Wrap>
+              {items.map((e) => (
+                <Item key={e.id} event={e} onOpen={openEvent} onToggleInterest={(id) => interest.mutate(id)} />
+              ))}
+            </Wrap>
+          ) : (
+            <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
+              <empty.icon aria-hidden="true" className="pointer-events-none absolute -right-8 -bottom-10 w-52 h-52 text-neutral-900/[0.04] dark:text-white/[0.04]" />
+              <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-neutral-200/70 dark:bg-[#0d0d0d]">
+                <empty.icon className="w-9 h-9 text-neutral-500" />
+              </span>
+              <h2 className="mt-6 font-semibold text-neutral-900 dark:text-white">{empty.title}</h2>
+              <p className="mt-2 text-sm text-neutral-500">{empty.text}</p>
+              {empty.action && (
+                <button
+                  onClick={empty.action.run}
+                  className="relative mt-6 h-10 px-5 rounded-lg text-sm font-medium text-white bg-[#a2509f] hover:bg-[#8f438c] cursor-pointer"
+                >
+                  {empty.action.label}
+                </button>
+              )}
+            </div>
           )}
         </div>
-      )}
+      </div>
 
-      {/* ── List ── */}
-      {content()}
-
-      {showPager && (
-        <EventsPager
-          page={page}
-          pages={pages}
-          total={total}
-          pageSize={pageSize}
-          onPage={setPage}
-          onPageSize={(n) => {
-            setPageSize(n);
-            setPage(1);
-          }}
-        />
-      )}
+      {showList && <Pagination page={page} totalPages={pages} onChange={setPage} />}
 
       {/* ── Modals ── */}
       <EventFormModal

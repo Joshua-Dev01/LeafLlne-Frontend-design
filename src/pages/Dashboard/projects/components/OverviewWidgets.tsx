@@ -93,9 +93,9 @@ export const InvitationsBanner = () => {
   return (
     <section
       aria-label="Project invitations"
-      className="rounded-2xl border border-violet-200 dark:border-violet-500/30 bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-500/10 dark:to-fuchsia-500/10 p-4 space-y-3"
+      className="rounded-2xl border border-neutral-200 dark:border-white/10 p-4 space-y-3"
     >
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-800 dark:text-violet-200">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white">
         <Mail className="w-4 h-4" /> You've been invited to {invites.length === 1 ? "a project" : `${invites.length} projects`}
       </h2>
       <div className="space-y-2">
@@ -131,7 +131,7 @@ export const InvitationsBanner = () => {
                 <button
                   disabled={busy}
                   onClick={() => accept.mutate(inv._id)}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-sm font-semibold text-white bg-[#4b0082] hover:bg-[#5d1a8e] dark:bg-[#9d4edd] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-sm font-semibold text-white bg-[#a2509f] hover:bg-[#8f438c] disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                   Accept

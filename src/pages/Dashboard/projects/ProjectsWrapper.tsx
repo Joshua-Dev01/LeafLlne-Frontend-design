@@ -1,49 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  ArrowUpDown,
-  FolderPlus,
-  FolderSearch,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  // Sparkles,
-  X,
-  FileX2,
-} from "lucide-react";
+import { Filter, Folder, Plus, Search, X } from "lucide-react";
 import { cn } from "../../../lib/utils";
-import {
-  EmptyBlock,
-  GhostButton,
-  Pagination,
-  PrimaryButton,
-  fieldClass,
-} from "../Library/components/LibraryBits";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "../../../components/ui/dropdown-menu";
+import { Pagination } from "../Library/components/LibraryBits";
 import { useDebounced } from "../Library/hooks/libraryHooks";
 import { useProjectMutations, useProjectSummary, useProjects } from "./api/useProject";
-import { CardSkeleton } from "./components/Bits";
-import { InvitationsBanner, SummaryCards } from "./components/OverviewWidgets";
+import { InvitationsBanner } from "./components/OverviewWidgets";
 import { ProjectFormModal } from "./components/ProjectFormModal";
 import type { ListParams } from "./interface/ProjectType";
 import { CATEGORIES } from "./utils/projectTheme";
-import { ProjectTable } from "./components/Projecttable";
+import { ProjectCard } from "./components/Projectcard";
+import { Menu, MenuChoices, MenuItem } from "./components/menu";
 
 type Tab = NonNullable<ListParams["tab"]>;
 
-const ALL = "__all__"; // radio items need a non-empty value, so "no filter" uses this
+const GRID = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6";
+const ALL = "__all__";
+const primary =
+  "inline-flex items-center justify-center gap-2 h-10 px-5 rounded-lg text-sm font-medium text-white bg-[#a2509f] hover:bg-[#8f438c] cursor-pointer"; // radio items need a non-empty value, so "no filter" uses this
 
 const STATUS_OPTIONS = [
   { value: "not-started", label: "Not started" },
@@ -62,9 +37,6 @@ const SORT_OPTIONS = [
   { value: "progress", label: "Most progress" },
   { value: "title", label: "Title (A–Z)" },
 ];
-
-const iconBtn =
-  "relative inline-flex items-center gap-2 h-11 px-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111111] text-sm font-medium text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-white/5 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500";
 
 const ProjectsWrapper = () => {
   const navigate = useNavigate();
@@ -99,15 +71,24 @@ const ProjectsWrapper = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const focusSearch = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
   const params: ListParams = { tab, q, category, status, deadline, sort, page, limit: 9 };
   const list = useProjects(params);
   const summary = useProjectSummary();
   const { restore } = useProjectMutations();
 
   const restoringId: string | null = restore.isPending ? ((restore.variables as string) ?? null) : null;
-
-  // The setters above already reset the page; kept so the JSX below stays unchanged
-  const reset = <T,>(set: (v: T) => void) => set;
 
   const hasFilters = !!(q || category || status || deadline);
   const clearFilters = () => {
@@ -131,268 +112,169 @@ const ProjectsWrapper = () => {
   const counts = list.data?.counts;
   const tabs: { key: Tab; label: string; count?: number }[] = useMemo(
     () => [
-      { key: "all", label: "All Projects", count: counts?.all },
-      { key: "mine", label: "My Projects", count: counts?.mine },
-      { key: "team", label: "Team Projects", count: counts?.team },
+      { key: "all", label: "All projects", count: counts?.all },
+      { key: "mine", label: "My projects", count: counts?.mine },
+      { key: "team", label: "Team projects", count: counts?.team },
       { key: "archived", label: "Archived", count: counts?.archived },
     ],
     [counts],
   );
 
   const projects = list.data?.projects ?? [];
+  // true while the user is still typing, or the new results haven't arrived
+  const searching = search.trim() !== q || list.isPlaceholderData;
+  const isMac = navigator.userAgent.includes("Mac");
 
+  const filterOptions = (all: string, list: { value: string; label: string }[]) => [
+    { value: ALL, label: all },
+    ...list,
+  ];
+  const pick = (v: string) => (v === ALL ? "" : v);
   return (
-    <div className="max-w-[1400px] mx-auto space-y-6 pb-10">
-      {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight text-neutral-900 dark:text-white">Projects</h1>
-            {limit && (
-              <span className="hidden sm:inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold font-mono bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                {limit.max === null ? `${limit.used} active` : `${limit.used} / ${limit.max} active`}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-neutral-500 mt-1 max-w-xl">
-            Organise coursework, track milestones and coordinate group deliverables, all in one place.
-          </p>
+    <div className="max-w-6xl mx-auto space-y-6 py-2 pb-12">
+      <header className="flex flex-wrap items-center gap-6">
+        <svg aria-hidden="true" viewBox="0 0 100 80" className="hidden sm:block w-24 h-20 fill-none stroke-neutral-300 dark:stroke-neutral-600">
+          <path d="M5 52 50 30l45 22-45 24Z" />
+          <path d="M5 52v3l45 24 45-24v-3" />
+          <path d="M28 44 50 33l22 11-22 12Z" className="stroke-[#a2509f]" />
+          <path d="M28 44v12l22 12 22-12V44M50 56v12" className="stroke-[#a2509f]" />
+          <path d="M18 28 48 10v12L18 40Z" />
+        </svg>
+        <div className="mr-auto space-y-1">
+          <h1 className="text-xl font-semibold text-neutral-900 dark:text-white">Projects</h1>
+          <p className="text-sm text-neutral-500">Manage all your own and team projects</p>
         </div>
-        <PrimaryButton onClick={startCreate} className="h-11 px-5 ">
-          <Plus className="w-4 h-4" /> Create project
-        </PrimaryButton>
+        {projects.length > 0 && (
+          <button onClick={startCreate} className={primary}>
+            <Plus className="w-4 h-4" /> New project
+          </button>
+        )}
       </header>
 
-      {atLimit && limit && (
-        <div className="rounded-xl border border-amber-300/60 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-          You're using all {limit.max} active projects on the {limit.plan} plan. Archive or delete one to make room,
-          or upgrade your plan.
-        </div>
-      )}
-
       <InvitationsBanner />
-      <SummaryCards />
 
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 dark:bg-white/5 p-1">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={tab === t.key}
-              onClick={() => reset(setTab)(t.key)}
-              className={cn(
-                "inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium whitespace-nowrap transition cursor-pointer",
-                tab === t.key
-                  ? "bg-white dark:bg-[#1c1c1c] text-violet-700 dark:text-violet-300 shadow-sm"
-                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
-              )}
-            >
-              {t.label}
-              {t.count !== undefined && (
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 text-[11px] font-mono",
-                    tab === t.key
-                      ? "bg-violet-600 text-white dark:bg-violet-500"
-                      : "bg-neutral-200 dark:bg-white/10 text-neutral-600 dark:text-neutral-300",
-                  )}
-                >
-                  {t.count}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Toolbar: search on the left, filter + sort on the right */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      <div className="space-y-2">
+        <div className="flex items-center gap-3 h-12 rounded-xl bg-neutral-100 dark:bg-[#1c1c1c] pl-4 pr-2 focus-within:ring-1 focus-within:ring-[#a2509f]">
+          <Search className="w-4 h-4 shrink-0 text-neutral-500" />
           <input
+            ref={searchRef}
             value={search}
-            onChange={(e) => reset(setSearch)(e.target.value)}
-            placeholder="Search projects…"
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search projects..."
             aria-label="Search projects"
-            className={cn(fieldClass, "h-11 pl-10 pr-10")}
+            className="min-w-0 flex-1 bg-transparent text-sm text-neutral-900 dark:text-white outline-none"
           />
           {search && (
-            <button
-              aria-label="Clear search"
-              onClick={() => reset(setSearch)("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 hover:bg-neutral-200/60 dark:hover:bg-white/10 cursor-pointer"
-            >
+            <button aria-label="Clear search" onClick={() => setSearch("")} className="p-1.5 text-neutral-500 cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           )}
+          <Menu
+            label="Filter and sort projects"
+            triggerClassName="h-9 px-2.5 border-transparent"
+            trigger={<><Filter className="w-4 h-4" />{activeFilters > 0 && <span className="text-xs">{activeFilters}</span>}</>}
+          >
+            <MenuChoices
+              title="Show"
+              value={tab}
+              onChange={(v) => setTab(v as Tab)}
+              options={tabs.map((t) => ({ value: t.key, label: t.label, hint: t.count }))}
+            />
+            <MenuChoices
+              title="Status"
+              value={status || ALL}
+              onChange={(v) => setStatus(pick(v) as ListParams["status"])}
+              options={filterOptions("Any status", STATUS_OPTIONS)}
+            />
+            <MenuChoices
+              title="Deadline"
+              value={deadline || ALL}
+              onChange={(v) => setDeadline(pick(v) as ListParams["deadline"])}
+              options={filterOptions("Any time", DEADLINE_OPTIONS)}
+            />
+            <MenuChoices
+              title="Category"
+              value={category || ALL}
+              onChange={(v) => setCategory(pick(v))}
+              options={filterOptions("All categories", CATEGORIES.map((c) => ({ value: c, label: c })))}
+            />
+            <MenuChoices title="Sort by" value={sort} onChange={(v) => setSort(v as typeof sort)} options={SORT_OPTIONS} />
+            {hasFilters && (
+              <MenuItem onSelect={clearFilters}>
+                <X className="w-4 h-4" /> Clear filters
+              </MenuItem>
+            )}
+          </Menu>
+          <span aria-hidden="true" className="hidden sm:flex gap-1">
+            {[isMac ? "⌘" : "Ctrl", "F"].map((k) => (
+              <kbd key={k} className="min-w-6 rounded border border-neutral-300 dark:border-white/10 px-1.5 py-0.5 text-center text-[11px] text-neutral-500">
+                {k}
+              </kbd>
+            ))}
+          </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
-          {/* Filter */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className={iconBtn} aria-label="Filter projects">
-                <SlidersHorizontal className="w-4 h-4" />
-                <span className="hidden sm:inline">Filter</span>
-                {activeFilters > 0 && (
-                  <span className="min-w-5 h-5 px-1 rounded-full bg-violet-600 text-white text-[11px] font-semibold flex items-center justify-center">
-                    {activeFilters}
-                  </span>
-                )}
+        <div className="relative overflow-hidden rounded-xl bg-neutral-50 dark:bg-[#141414] p-5 min-h-[360px]">
+          {list.isLoading || searching ? (
+            <div className={GRID} aria-busy="true" aria-label="Loading projects">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="animate-pulse pt-4">
+                  <div className="h-4 w-2/5 rounded-t-2xl bg-neutral-200 dark:bg-white/10" />
+                  <div className="rounded-2xl rounded-tl-none bg-neutral-100 dark:bg-white/5 p-5 space-y-4">
+                    <div className="h-3 w-1/3 rounded bg-neutral-200 dark:bg-white/10" />
+                    <div className="h-4 w-2/3 rounded bg-neutral-200 dark:bg-white/10" />
+                    <div className="h-1 rounded bg-neutral-200 dark:bg-white/10" />
+                    <div className="h-6 w-1/2 rounded bg-neutral-200 dark:bg-white/10" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : list.isError || projects.length === 0 ? (
+            <div className="flex min-h-[320px] flex-col items-center justify-center text-center">
+              <Folder aria-hidden="true" className="pointer-events-none absolute -right-8 -bottom-10 w-52 h-52 text-neutral-900/[0.04] dark:text-white/[0.04]" />
+              <span className="flex h-20 w-20 items-center justify-center rounded-2xl bg-neutral-200/70 dark:bg-[#0d0d0d]">
+                <Folder className="w-9 h-9 text-neutral-500" />
+              </span>
+              <h2 className="mt-6 font-semibold text-neutral-900 dark:text-white">
+                {list.isError
+                  ? "Couldn't load your projects"
+                  : hasFilters
+                    ? "No projects match"
+                    : tab === "archived"
+                      ? "Nothing archived"
+                      : "No projects yet"}
+              </h2>
+              <p className="mt-2 text-sm text-neutral-500">
+                {list.isError
+                  ? "Check your connection and try again."
+                  : hasFilters
+                    ? "Try a different search or clear the filters."
+                    : "Create a project to get started."}
+              </p>
+              <button
+                onClick={list.isError ? () => list.refetch() : hasFilters ? clearFilters : startCreate}
+                className={cn(primary, "relative mt-6")}
+              >
+                {list.isError ? "Try again" : hasFilters ? "Clear filters" : "New project"}
               </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>Filter by</DropdownMenuLabel>
-
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  Category{category && <span className="ml-auto pl-3 text-xs text-violet-600">{category}</span>}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-72 overflow-y-auto">
-                  <DropdownMenuRadioGroup
-                    value={category || ALL}
-                    onValueChange={(v) => reset(setCategory)(v === ALL ? "" : v)}
-                  >
-                    <DropdownMenuRadioItem value={ALL}>All categories</DropdownMenuRadioItem>
-                    {CATEGORIES.map((c) => (
-                      <DropdownMenuRadioItem key={c} value={c}>
-                        {c}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Status</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={status || ALL}
-                    onValueChange={(v) => reset(setStatus)((v === ALL ? "" : v) as ListParams["status"])}
-                  >
-                    <DropdownMenuRadioItem value={ALL}>Any status</DropdownMenuRadioItem>
-                    {STATUS_OPTIONS.map((o) => (
-                      <DropdownMenuRadioItem key={o.value} value={o.value}>
-                        {o.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>Deadline</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup
-                    value={deadline || ALL}
-                    onValueChange={(v) => reset(setDeadline)((v === ALL ? "" : v) as ListParams["deadline"])}
-                  >
-                    <DropdownMenuRadioItem value={ALL}>Any time</DropdownMenuRadioItem>
-                    {DEADLINE_OPTIONS.map((o) => (
-                      <DropdownMenuRadioItem key={o.value} value={o.value}>
-                        {o.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-
-              {hasFilters && (
-                <>
-                  <DropdownMenuSeparator />
-                  <button
-                    onClick={clearFilters}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-sm font-medium text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-500/10 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" /> Clear filters
-                  </button>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Sort */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className={iconBtn} aria-label="Sort projects">
-                <ArrowUpDown className="w-4 h-4" />
-                <span className="hidden sm:inline">Sort</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>Sort by</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={sort} onValueChange={(v) => reset(setSort)(v as typeof sort)}>
-                {SORT_OPTIONS.map((o) => (
-                  <DropdownMenuRadioItem key={o.value} value={o.value}>
-                    {o.label}
-                  </DropdownMenuRadioItem>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className={GRID}>
+                {projects.map((p) => (
+                  <ProjectCard
+                    key={p._id}
+                    project={p}
+                    onRestore={(id) => restore.mutate(id)}
+                    restoring={restoringId === p._id}
+                  />
                 ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </div>
+              <Pagination page={page} totalPages={list.data?.pages ?? 1} onChange={setPage} />
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Results */}
-      {list.isLoading ? (
-        <div className="grid gap-4 grid-cols-1">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <CardSkeleton key={i} />
-          ))}
-        </div>
-      ) : list.isError ? (
-        <EmptyBlock
-          icon={<FileX2 className="w-5 h-5" />}
-          title="Couldn't load your projects"
-          text="Check your connection and try again."
-          action={<GhostButton onClick={() => list.refetch()}>Try again</GhostButton>}
-        />
-      ) : projects.length === 0 ? (
-        hasFilters ? (
-          <EmptyBlock
-            icon={<FolderSearch className="w-5 h-5" />}
-            title="No projects match your filters"
-            text="Try a different search or clear the filters."
-            action={<GhostButton onClick={clearFilters}>Clear filters</GhostButton>}
-          />
-        ) : (
-          <EmptyBlock
-            icon={<FolderPlus className="w-5 h-5" />}
-            title={
-              tab === "archived"
-                ? "Nothing archived"
-                : tab === "team"
-                  ? "No team projects yet"
-                  : "Start your first project"
-            }
-            text={
-              tab === "archived"
-                ? "Projects you archive will wait here until you restore them."
-                : "Create a workspace, add tasks and invite classmates to collaborate."
-            }
-            action={
-              tab !== "archived" && (
-                <PrimaryButton onClick={startCreate}>
-                  <Plus className="w-4 h-4" /> Create project
-                </PrimaryButton>
-              )
-            }
-          />
-        )
-      ) : (
-        <>
-          <div className={cn("transition-opacity", list.isFetching && "opacity-60")}>
-            <ProjectTable
-              projects={projects}
-              onRestore={(id) => restore.mutate(id)}
-              restoringId={restoringId}
-            />
-          </div>
-          <Pagination page={page} totalPages={list.data?.pages ?? 1} onChange={setPage} />
-        </>
-      )}
 
       <ProjectFormModal
         open={creating}

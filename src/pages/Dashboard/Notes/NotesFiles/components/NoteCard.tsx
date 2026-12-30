@@ -1,83 +1,55 @@
-import { Link } from "react-router-dom";
-import { FileText, FileImage, FileCode, MoreVertical } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import type { Note } from "../interface/notes";
+import { NoteActions, course, day, type Actions } from "./NoteParts";
 
-const fileIcon = (fileType?: string) => {
-  if (fileType === "image") return <FileImage className="w-[18px] h-[18px]" />;
-  if (fileType === "file") return <FileCode className="w-[18px] h-[18px]" />;
-  return <FileText className="w-[18px] h-[18px]" />;
-};
+// Soft sky-like covers, used when a note has no image of its own.
+const COVERS = [
+  "from-[#3b5b8c] via-[#8fa9cf] to-[#e9c8c0]",
+  "from-[#4a4e8f] via-[#9b8fc4] to-[#f0c9a8]",
+  "from-[#1f4e5f] via-[#5f9ea0] to-[#cfe3d4]",
+  "from-[#5b3a6e] via-[#b06c9c] to-[#f3b8a0]",
+  "from-[#1e2a44] via-[#3f5f7f] to-[#9fb8c8]",
+  "from-[#2f4f3e] via-[#7a9e7e] to-[#e6dcb8]",
+];
+const pick = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0) % COVERS.length;
 
-const relativeTime = (iso: string) => {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-};
-
-// content is rich-text HTML — strip tags for a plain-text card preview
-const excerpt = (html: string, max = 140) => {
-  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-};
-
-type Props = {
-  note: Note;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
-  onDelete: () => void;
-};
-
-export default function NoteCard({ note, menuOpen, onToggleMenu, onDelete }: Props) {
-  const subjectCode = typeof note.subjectId === "object" ? note.subjectId?.code : undefined;
-  const preview = note.description || (note.content ? excerpt(note.content) : "No content yet.");
+export default function NoteCard({ note, ...actions }: Actions & { note: Note }) {
+  const code = course(note)?.code;
+  const image = note.fileType === "image" ? note.fileUrl : undefined;
 
   return (
-    <div className="relative rounded-xl border border-neutral-200 dark:border-[#2e2b30] bg-white dark:bg-[#1c1b1b] p-5 hover:shadow-md transition">
-      <div className="flex items-center justify-between mb-3">
-        <span className="w-9 h-9 rounded-lg bg-violet-100 dark:bg-[#9d4edd]/15 text-[#4b0082] dark:text-[#9d4edd] flex items-center justify-center">
-          {fileIcon(note.fileType)}
-        </span>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-neutral-400">{relativeTime(note.updatedAt)}</span>
-          <button onClick={onToggleMenu} className="text-neutral-400 dark:hover:text-neutral-200 hover:text-neutral-700">
-            <MoreVertical className="w-4 h-4" />
-          </button>
+    <article className="relative flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-[#161616] border border-neutral-200 dark:border-white/10 shadow-sm hover:shadow-lg transition-shadow">
+      <button
+        type="button"
+        onClick={() => actions.onView(note)}
+        aria-label={`Open ${note.title}`}
+        className={`block h-28 w-full cursor-pointer bg-gradient-to-br ${COVERS[pick(note._id)]}`}
+      >
+        {image && <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" />}
+      </button>
+
+      <div className="relative -mt-4 flex-1 rounded-tr-2xl bg-white dark:bg-[#161616] px-4 pb-4 pt-2">
+        {/* raised tab over the cover */}
+        <span aria-hidden="true" className="absolute left-0 -top-3 h-4 w-3/5 rounded-tr-2xl bg-white dark:bg-[#161616]" />
+        <div className="absolute right-3 -top-4 rounded-full bg-white dark:bg-[#222] shadow [&_button]:p-1.5 [&_button]:rounded-full">
+          <NoteActions note={note} {...actions} />
+        </div>
+
+        <p className="relative text-xs text-neutral-500">
+          {day(note.updatedAt)}
+          {code && ` · ${code}`}
+        </p>
+        <button type="button" onClick={() => actions.onView(note)} className="mt-1 block w-full text-left cursor-pointer">
+          <h3 className="truncate font-mono text-sm font-medium text-neutral-900 dark:text-white">{note.title}</h3>
+        </button>
+
+        <div className="mt-4 flex min-h-7 items-center gap-2 border-t border-neutral-100 dark:border-white/10 pt-3 text-xs text-neutral-500">
+          {(note.tags ?? []).slice(0, 2).map((t) => (
+            <span key={t} className="truncate rounded-full bg-neutral-100 dark:bg-white/10 px-2.5 py-1">#{t}</span>
+          ))}
+          {note.fileUrl && <Paperclip aria-label="Has attachment" className="ml-auto w-4 h-4 shrink-0" />}
         </div>
       </div>
-
-      {menuOpen && (
-        <div className="absolute right-4 top-12 bg-white dark:bg-[#262525] border border-neutral-200 dark:border-[#2e2b30] rounded-lg shadow-lg text-sm z-10 overflow-hidden">
-          <Link to={`/dashboard/notes/note/${note._id}`} className="block px-4 py-2 text-neutral-900 dark:text-white hover:bg-neutral-50 dark:hover:bg-[#333]">
-            Open
-          </Link>
-          <button onClick={onDelete} className="block w-full text-left px-4 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40">
-            Delete
-          </button>
-        </div>
-      )}
-
-      <Link to={`/dashboard/notes/note/${note._id}`}>
-        <h3 className="font-semibold text-neutral-900 dark:text-white">{note.title}</h3>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1 line-clamp-2">{preview}</p>
-      </Link>
-
-      <div className="flex flex-wrap gap-1.5 mt-3">
-        {subjectCode && (
-          <span className="text-xs bg-neutral-100 dark:bg-[#262525] text-neutral-600 dark:text-neutral-300 px-2 py-1 rounded">{subjectCode}</span>
-        )}
-        {(note.tags ?? []).slice(0, 2).map((tag) => (
-          <span key={tag} className="text-xs bg-violet-50 dark:bg-[#9d4edd]/15 text-[#4b0082] dark:text-[#9d4edd] px-2 py-1 rounded">
-            #{tag}
-          </span>
-        ))}
-      </div>
-    </div>
+    </article>
   );
 }

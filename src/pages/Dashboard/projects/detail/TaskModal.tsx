@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, Loader2, Plus, Trash2, X } from "lucide-react";
 import { cn } from "../../../../lib/utils";
 import {
   CloseButton,
   GhostButton,
-  ModalShell,
   PrimaryButton,
   fieldClass,
 } from "../../Library/components/LibraryBits";
+import { Menu, MenuChoices } from "../components/menu";
+import { Drawer } from "../components/Drawer";
 import { useTaskMutations, useTasks } from "../api/useProject";
 import type { Member, TaskPriority, TaskStatus } from "../interface/ProjectType";
 import { PRIORITY_META, STATUS_META, toInputDate } from "../utils/projectTheme";
@@ -100,7 +101,7 @@ export const TaskModal = ({ open, onClose, projectId, members, taskId, defaultSt
 
   return (
     <>
-      <ModalShell open={open} onClose={busy ? () => undefined : onClose} className="sm:max-w-xl">
+      <Drawer open={open} onClose={busy ? () => undefined : onClose}>
         <div className="flex items-start justify-between gap-3 p-5 pb-3">
           <div>
             <h2 className="text-lg font-semibold text-neutral-900 dark:text-white">
@@ -140,19 +141,13 @@ export const TaskModal = ({ open, onClose, projectId, members, taskId, defaultSt
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <Label>Assignee</Label>
-              <select
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-                className={cn(fieldClass, "cursor-pointer")}
+              <Menu
+                label="Assignee"
+                triggerClassName="w-full justify-between"
+                trigger={<><span className="truncate">{members.find((x) => x._id === assignedTo)?.name ?? "Unassigned"}</span><ChevronDown className="w-4 h-4 shrink-0" /></>}
               >
-                <option value="">Unassigned</option>
-                {members.map((mem) => (
-                  <option key={mem._id} value={mem._id}>
-                    {mem.name}
-                    {mem.isMe ? " (you)" : ""}
-                  </option>
-                ))}
-              </select>
+                <MenuChoices title="Assignee" value={assignedTo || "none"} onChange={(v) => setAssignedTo(v === "none" ? "" : v)} options={[{ value: "none", label: "Unassigned" }, ...members.map((x) => ({ value: x._id, label: x.isMe ? `${x.name} (you)` : x.name }))]} />
+              </Menu>
             </div>
             <div>
               <Label>Due date</Label>
@@ -185,17 +180,13 @@ export const TaskModal = ({ open, onClose, projectId, members, taskId, defaultSt
             </div>
             <div>
               <Label>Status</Label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className={cn(fieldClass, "cursor-pointer")}
+              <Menu
+                label="Status"
+                triggerClassName="w-full justify-between"
+                trigger={<><span className="truncate">{STATUS_META[status].label}</span><ChevronDown className="w-4 h-4 shrink-0" /></>}
               >
-                {(Object.keys(STATUS_META) as TaskStatus[]).map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_META[s].label}
-                  </option>
-                ))}
-              </select>
+                <MenuChoices title="Status" value={status} onChange={(v) => setStatus(v as TaskStatus)} options={(Object.keys(STATUS_META) as TaskStatus[]).map((k) => ({ value: k, label: STATUS_META[k].label }))} />
+              </Menu>
             </div>
           </div>
 
@@ -223,7 +214,7 @@ export const TaskModal = ({ open, onClose, projectId, members, taskId, defaultSt
                       taskId && m.toggleSubtask.mutate({ taskId, subId: s._id, done: e.target.checked })
                     }
                     aria-label={`Mark "${s.title}" done`}
-                    className="w-4 h-4 accent-violet-600 cursor-pointer disabled:cursor-not-allowed"
+                    className="w-4 h-4 accent-[#a2509f] cursor-pointer disabled:cursor-not-allowed"
                   />
                   <span
                     className={cn(
@@ -296,7 +287,7 @@ export const TaskModal = ({ open, onClose, projectId, members, taskId, defaultSt
             </PrimaryButton>
           </div>
         </div>
-      </ModalShell>
+      </Drawer>
 
       <ConfirmDialog
         open={confirmDelete}

@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "../../../../lib/utils";
 import type { EventItem } from "../types/eventTypes";
 import { MODE_META, placeLabel, startLabel } from "../utils/eventUtils";
-import { CapacityMeter, CategoryChip, EventCover, StatusChip } from "./EventBits";
+import { CapacityMeter, EventCover, StatusChip } from "./EventBits";
 
 interface Props {
   event: EventItem;
@@ -27,7 +27,7 @@ const cardShell =
 const RsvpMark = ({ event }: { event: EventItem }) => {
   if (event.viewer.isGoing)
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#4b0082] dark:text-[#d9b8ff]">
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#a2509f]">
         <Check className="w-3 h-3" /> You’re going
       </span>
     );
@@ -58,7 +58,7 @@ const InterestButton = ({ event, onToggle }: { event: EventItem; onToggle?: (id:
       <Bookmark
         className={cn(
           "w-4 h-4",
-          on ? "fill-[#4b0082] text-[#4b0082]" : "text-neutral-600",
+          on ? "fill-[#a2509f] text-[#a2509f]" : "text-neutral-600",
         )}
       />
     </button>
@@ -78,7 +78,7 @@ const PlaceLine = ({ event }: { event: EventItem }) => {
 const dimmed = (e: EventItem) =>
   e.status === "cancelled" || e.status === "ended" ? "grayscale-[0.6] opacity-80" : "";
 
-/* ── Grid card ── */
+/* ── Grid card: cover, category pill, title, summary, host ── */
 export const EventCard = ({ event: e, onOpen, onToggleInterest }: Props) => (
   <div
     role="button"
@@ -86,33 +86,42 @@ export const EventCard = ({ event: e, onOpen, onToggleInterest }: Props) => (
     aria-label={`${e.title}, ${startLabel(e)}`}
     onClick={() => onOpen(e.id)}
     onKeyDown={activate(() => onOpen(e.id))}
-    className={cardShell}
+    className="group flex flex-col overflow-hidden rounded-xl cursor-pointer bg-white dark:bg-[#111111] border border-neutral-200 dark:border-white/10 hover:shadow-xl hover:shadow-black/5 transition-shadow focus-visible:outline-2 focus-visible:outline-[#a2509f]"
   >
-    <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-violet-50 dark:bg-white/5">
+    <div className="relative aspect-[4/3] bg-neutral-100 dark:bg-white/5">
       <div className={cn("w-full h-full", dimmed(e))}>
         <EventCover event={e} />
       </div>
-      <div className="absolute top-2.5 left-2.5">
-        <CategoryChip category={e.category} />
-      </div>
-      <div className="absolute top-2.5 right-2.5">
+      <div className="absolute top-3 left-3">
         <StatusChip event={e} />
       </div>
       <InterestButton event={e} onToggle={onToggleInterest} />
+      <span className="absolute left-4 -bottom-3 rounded-md bg-white dark:bg-[#222] px-3 py-1 text-xs font-medium text-neutral-800 dark:text-neutral-100 shadow">
+        {e.category}
+      </span>
     </div>
 
-    <div className="px-1.5 pt-3 pb-1.5 space-y-2">
+    <div className="flex flex-1 flex-col gap-2.5 p-4 pt-6">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-          {startLabel(e)}
+        <p className="flex items-center gap-1.5 text-xs text-neutral-500 tabular-nums">
+          <Clock className="w-3.5 h-3.5" /> {startLabel(e)}
         </p>
         <RsvpMark event={e} />
       </div>
-      <h3 className="font-semibold text-[15px] leading-snug text-neutral-900 dark:text-white line-clamp-2 min-h-[2.5rem] group-hover:text-[#4b0082] dark:group-hover:text-[#d9b8ff] transition-colors">
+      <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-neutral-900 dark:text-white group-hover:text-[#a2509f]">
         {e.title}
       </h3>
-      <PlaceLine event={e} />
-      <CapacityMeter event={e} className="pt-1" />
+      <p className="line-clamp-2 text-sm leading-6 text-neutral-500">{e.description}</p>
+
+      <div className="mt-auto flex items-center gap-3 pt-3">
+        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#a2509f]/15 text-sm font-semibold text-[#a2509f]">
+          {e.creatorName.charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-neutral-900 dark:text-white">{e.creatorName}</p>
+          <p className="truncate text-xs text-neutral-500">{placeLabel(e)}</p>
+        </div>
+      </div>
     </div>
   </div>
 );
@@ -144,7 +153,7 @@ export const EventRow = ({ event: e, onOpen, onToggleInterest }: Props) => (
         </p>
         <RsvpMark event={e} />
       </div>
-      <h3 className="font-semibold text-[15px] sm:text-base leading-snug text-neutral-900 dark:text-white line-clamp-2 group-hover:text-[#4b0082] dark:group-hover:text-[#d9b8ff] transition-colors">
+      <h3 className="font-semibold text-[15px] sm:text-base leading-snug text-neutral-900 dark:text-white line-clamp-2 group-hover:text-[#a2509f] transition-colors">
         {e.title}
       </h3>
       <PlaceLine event={e} />
@@ -166,13 +175,16 @@ const Bar = ({ className }: { className?: string }) => (
 );
 
 export const EventCardSkeleton = () => (
-  <div className="rounded-2xl p-2.5 bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 motion-safe:animate-pulse">
-    <Bar className="aspect-[4/3] rounded-xl" />
-    <div className="px-1.5 pt-3 pb-1.5 space-y-3">
+  <div className="overflow-hidden rounded-xl bg-white dark:bg-[#111111] border border-neutral-200 dark:border-white/10 motion-safe:animate-pulse">
+    <Bar className="aspect-[4/3] rounded-none" />
+    <div className="p-4 pt-6 space-y-3">
       <Bar className="h-3 w-1/3" />
       <Bar className="h-4 w-4/5" />
-      <Bar className="h-3 w-1/2" />
-      <Bar className="h-2 w-full" />
+      <Bar className="h-3 w-full" />
+      <div className="flex items-center gap-3 pt-2">
+        <Bar className="h-9 w-9 rounded-full" />
+        <Bar className="h-3 w-1/3" />
+      </div>
     </div>
   </div>
 );
@@ -189,7 +201,7 @@ export const EventRowSkeleton = () => (
 );
 
 export const EventGrid = ({ children }: { children: ReactNode }) => (
-  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1400px]:grid-cols-4">
+  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
     {children}
   </div>
 );
