@@ -11,6 +11,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { getNoteById } from "../Notes/NotesFiles/api/notesFlies.api";
 import { getSubjects } from "../Notes/api/subject.api";
+import { useEvent } from "../Events/hooks/eventHooks";
 import { useTheme } from "../../../context/theme";
 import LogoutButton from "../../../features/auth/logout/logout";
 import { useNotificationSummary } from "../notifications/hooks/useNotifications";
@@ -98,6 +99,17 @@ const ProjectCrumbs = ({ id }: { id: string }) => {
   );
 };
 
+const EventCrumbs = ({ id }: { id: string }) => {
+  const title = useEvent(id).data?.title;
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-3 min-w-0">
+      <Link to="/dashboard/events" className="text-neutral-500 hover:text-neutral-900 dark:hover:text-white">Events</Link>
+      <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
+      <span className="truncate font-medium text-neutral-900 dark:text-white">{title ?? "..."}</span>
+    </nav>
+  );
+};
+
 const Navbar = () => {
   const user = useCurrentUser();
   const { pathname } = useLocation();
@@ -154,7 +166,7 @@ const Navbar = () => {
           </div>
         )}
         <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">/</span>
-        {section === "notes" ? <NoteCrumbs pathname={pathname} /> : section === "library" ? <LibraryCrumbs /> : section === "projects" ? pathname.split("/")[3] ? <ProjectCrumbs id={pathname.split("/")[3]} /> : <span className="font-medium text-neutral-900 dark:text-white">Projects</span> : <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>}
+        {section === "events" && pathname.split("/")[3] ? <EventCrumbs id={pathname.split("/")[3]} /> : section === "notes" ? <NoteCrumbs pathname={pathname} /> : section === "library" ? <LibraryCrumbs /> : section === "projects" ? pathname.split("/")[3] ? <ProjectCrumbs id={pathname.split("/")[3]} /> : <span className="font-medium text-neutral-900 dark:text-white">Projects</span> : <span className="capitalize font-medium text-neutral-900 dark:text-white truncate">{section}</span>}
       </div>
 
       <div className="flex items-center gap-1 shrink-0">

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ArrowUpDown,
   CalendarCheck,
   CalendarPlus,
   CalendarX2,
-  ChevronDown,
   Filter,
   Plus,
   Search,
@@ -220,19 +220,6 @@ export const EventsPage = () => {
           </h1>
           <p className="text-sm text-neutral-500">See what’s happening on campus and host your own</p>
         </div>
-        {tab === "discover" && (
-          <Menu
-            label="Sort events"
-            trigger={<>Sort by: {SORT_OPTIONS.find((o) => o.value === sort)?.label} <ChevronDown className="w-4 h-4" /></>}
-          >
-            <MenuChoices
-              title="Sort by"
-              value={sort}
-              onChange={(v) => resetPage(setSort)(v as EventSort)}
-              options={choices(SORT_OPTIONS)}
-            />
-          </Menu>
-        )}
         <button
           onClick={() => setForm({})}
           className="inline-flex items-center gap-2 h-10 px-4 rounded-lg text-sm font-medium text-white bg-[#a2509f] hover:bg-[#8f438c] cursor-pointer"
@@ -243,7 +230,8 @@ export const EventsPage = () => {
 
       <div className="space-y-2">
         {/* ── Search bar with filters ── */}
-        <div className="flex items-center gap-3 h-12 rounded-xl bg-neutral-100 dark:bg-[#1c1c1c] pl-4 pr-2 focus-within:ring-1 focus-within:ring-[#a2509f]">
+        <div className="flex gap-2">
+        <div className="flex-1 min-w-0 flex items-center gap-3 h-12 rounded-xl bg-neutral-100 dark:bg-[#1c1c1c] pl-4 pr-2 focus-within:ring-1 focus-within:ring-[#a2509f]">
           <Search className="w-4 h-4 shrink-0 text-neutral-500" />
           <input
             ref={searchRef}
@@ -258,9 +246,18 @@ export const EventsPage = () => {
               <X className="w-4 h-4" />
             </button>
           )}
+          <span aria-hidden="true" className="hidden sm:flex gap-1">
+            {[navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl", "F"].map((k) => (
+              <kbd key={k} className="min-w-6 rounded border border-neutral-300 dark:border-white/10 px-1.5 py-0.5 text-center text-[11px] text-neutral-500">
+                {k}
+              </kbd>
+            ))}
+          </span>
+        </div>
+
           <Menu
             label="Filter events"
-            triggerClassName="h-9 px-2.5 border-transparent"
+            triggerClassName="!h-12 !w-12 !px-0 !justify-center !rounded-xl !border-[#d16bcc] !bg-[#a2509f] !text-white"
             trigger={<><Filter className="w-4 h-4" />{filterCount > 0 && <span className="text-xs">{filterCount}</span>}</>}
           >
             <MenuChoices
@@ -297,17 +294,24 @@ export const EventsPage = () => {
               </MenuItem>
             )}
           </Menu>
-          <span aria-hidden="true" className="hidden sm:flex gap-1">
-            {[navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl", "F"].map((k) => (
-              <kbd key={k} className="min-w-6 rounded border border-neutral-300 dark:border-white/10 px-1.5 py-0.5 text-center text-[11px] text-neutral-500">
-                {k}
-              </kbd>
-            ))}
-          </span>
+        {tab === "discover" && (
+          <Menu
+            label="Sort events"
+            triggerClassName="!h-12 !w-12 !px-0 !justify-center !rounded-xl !border-[#d16bcc] !bg-[#a2509f] !text-white"
+            trigger={<ArrowUpDown className="w-4 h-4" />}
+          >
+            <MenuChoices
+              title="Sort by"
+              value={sort}
+              onChange={(v) => resetPage(setSort)(v as EventSort)}
+              options={choices(SORT_OPTIONS)}
+            />
+          </Menu>
+        )}
         </div>
 
         {/* ── Results ── */}
-        <div className="relative overflow-hidden rounded-xl bg-neutral-50 dark:bg-[#141414] p-5 min-h-[360px]">
+        <div className="relative overflow-hidden py-4 min-h-[360px]">
           {loading ? (
             <Wrap>
               {Array.from({ length: 6 }).map((_, i) =>

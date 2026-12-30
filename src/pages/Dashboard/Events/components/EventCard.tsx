@@ -19,7 +19,7 @@ const activate = (fn: () => void) => (e: KeyboardEvent) => {
 };
 
 const cardShell =
-  "group rounded-2xl p-2.5 cursor-pointer bg-white dark:bg-[#111111] border border-neutral-200 dark:border-neutral-800 " +
+  "group rounded-2xl p-2.5 cursor-pointer border border-neutral-200 dark:border-neutral-800 " +
   "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 hover:shadow-lg hover:shadow-violet-500/5 transition-colors motion-reduce:transition-none " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500";
 
@@ -86,41 +86,35 @@ export const EventCard = ({ event: e, onOpen, onToggleInterest }: Props) => (
     aria-label={`${e.title}, ${startLabel(e)}`}
     onClick={() => onOpen(e.id)}
     onKeyDown={activate(() => onOpen(e.id))}
-    className="group flex flex-col overflow-hidden rounded-xl cursor-pointer bg-white dark:bg-[#111111] border border-neutral-200 dark:border-white/10 hover:shadow-xl hover:shadow-black/5 transition-shadow focus-visible:outline-2 focus-visible:outline-[#a2509f]"
+    className="group flex flex-col overflow-hidden rounded-xl cursor-pointer border border-neutral-200 dark:border-white/10 hover:shadow-xl hover:shadow-black/5 transition-shadow focus-visible:outline-2 focus-visible:outline-[#a2509f]"
   >
-    <div className="relative aspect-[4/3] bg-neutral-100 dark:bg-white/5">
+    <div className="relative aspect-[16/10] m-2 rounded-lg overflow-hidden bg-neutral-100 dark:bg-white/5">
       <div className={cn("w-full h-full", dimmed(e))}>
         <EventCover event={e} />
       </div>
-      <div className="absolute top-3 left-3">
+      <div className="absolute top-2 left-2">
         <StatusChip event={e} />
       </div>
       <InterestButton event={e} onToggle={onToggleInterest} />
-      <span className="absolute left-4 -bottom-3 rounded-md bg-white dark:bg-[#222] px-3 py-1 text-xs font-medium text-neutral-800 dark:text-neutral-100 shadow">
+      <span className="absolute left-2 bottom-2 rounded-md bg-white dark:bg-[#222] px-2 py-0.5 text-[11px] font-medium text-neutral-800 dark:text-neutral-100 shadow">
         {e.category}
       </span>
     </div>
 
-    <div className="flex flex-1 flex-col gap-2.5 p-4 pt-6">
+    <div className="flex flex-1 flex-col gap-1.5 px-3 pb-3">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-xs text-neutral-500 tabular-nums">
           <Clock className="w-3.5 h-3.5" /> {startLabel(e)}
         </p>
         <RsvpMark event={e} />
       </div>
-      <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-neutral-900 dark:text-white group-hover:text-[#a2509f]">
+      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-neutral-900 dark:text-white group-hover:text-[#a2509f]">
         {e.title}
       </h3>
-      <p className="line-clamp-2 text-sm leading-6 text-neutral-500">{e.description}</p>
+      <p className="line-clamp-2 text-xs leading-5 text-neutral-500">{e.description}</p>
 
-      <div className="mt-auto flex items-center gap-3 pt-3">
-        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#a2509f]/15 text-sm font-semibold text-[#a2509f]">
-          {e.creatorName.charAt(0).toUpperCase()}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-neutral-900 dark:text-white">{e.creatorName}</p>
-          <p className="truncate text-xs text-neutral-500">{placeLabel(e)}</p>
-        </div>
+      <div className="mt-auto pt-1">
+        <PlaceLine event={e} />
       </div>
     </div>
   </div>
@@ -157,9 +151,7 @@ export const EventRow = ({ event: e, onOpen, onToggleInterest }: Props) => (
         {e.title}
       </h3>
       <PlaceLine event={e} />
-      <p className="text-xs text-neutral-500 dark:text-neutral-400">
-        {e.category}, hosted by {e.creatorName}
-      </p>
+      <p className="text-xs text-neutral-500">{e.category}</p>
       <CapacityMeter event={e} className="sm:hidden pt-1" />
     </div>
 
@@ -175,8 +167,8 @@ const Bar = ({ className }: { className?: string }) => (
 );
 
 export const EventCardSkeleton = () => (
-  <div className="overflow-hidden rounded-xl bg-white dark:bg-[#111111] border border-neutral-200 dark:border-white/10 motion-safe:animate-pulse">
-    <Bar className="aspect-[4/3] rounded-none" />
+  <div className="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/10 motion-safe:animate-pulse">
+    <Bar className="aspect-[16/10] rounded-none" />
     <div className="p-4 pt-6 space-y-3">
       <Bar className="h-3 w-1/3" />
       <Bar className="h-4 w-4/5" />
@@ -201,7 +193,7 @@ export const EventRowSkeleton = () => (
 );
 
 export const EventGrid = ({ children }: { children: ReactNode }) => (
-  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {children}
   </div>
 );

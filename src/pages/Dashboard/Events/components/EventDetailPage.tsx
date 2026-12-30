@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import {
-  ArrowLeft,
   Bookmark,
   CalendarDays,
   Check,
@@ -347,6 +346,28 @@ const HostTools = ({
   );
 };
 
+/* Time left, drawn over the cover */
+const Countdown = ({ to }: { to: string | Date }) => {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.floor((new Date(to).getTime() - now) / 1000);
+  if (left <= 0) return null;
+  const parts = [["Days", Math.floor(left / 86400)], ["Hours", Math.floor(left / 3600) % 24], ["Minutes", Math.floor(left / 60) % 60], ["Seconds", left % 60]] as const;
+  return (
+    <div className="absolute inset-0 flex items-center justify-center gap-5 bg-black/35 text-white">
+      {parts.map(([label, n]) => (
+        <span key={label} className="text-center">
+          <b className="block text-xl tabular-nums tracking-widest">{String(n).padStart(2, "0")}</b>
+          <span className="text-[10px] uppercase">{label}</span>
+        </span>
+      ))}
+    </div>
+  );
+};
+
 /* ── Detail body ── */
 const DetailBody = ({
   event: e,
@@ -362,7 +383,7 @@ const DetailBody = ({
   const organizer = useOrganizer(e.createdBy, true);
   const follow = useToggleFollow(e.createdBy);
 
-  const [panel, setPanel] = useState<"discussion" | "updates" | "people" | "materials" | "ratings" | "photos">("discussion");
+  const [panel, setPanel] = useState<"details" | "discussion" | "updates" | "people" | "materials" | "ratings" | "photos">("details");
   const closed = e.status === "ended" || e.status === "cancelled";
   const ModeIcon = MODE_META[e.mode].icon;
   const busy = going.isPending || interest.isPending;
@@ -370,11 +391,12 @@ const DetailBody = ({
   return (
     <article className="space-y-6">
         {/* Cover */}
-        <div className="relative h-56 sm:h-80 rounded-xl overflow-hidden bg-violet-50 dark:bg-white/5">
+        <div className="relative h-40 sm:h-52 rounded-2xl overflow-hidden bg-violet-50 dark:bg-white/5">
           <div className={cn("w-full h-full", closed && "grayscale-[0.6] opacity-80")}>
             <EventCover event={e} />
           </div>
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
+          {!closed && <Countdown to={e.startTime} />}
           <div className="absolute left-4 bottom-4 flex flex-wrap gap-2">
             <CategoryChip category={e.category} />
             <StatusChip event={e} />
@@ -385,9 +407,13 @@ const DetailBody = ({
           {/* Main column */}
           <div className="space-y-6 min-w-0">
             <div className="space-y-3">
-              <h1 className="text-2xl sm:text-3xl font-semibold leading-tight text-neutral-900 dark:text-white break-words">
-                {e.title}
-              </h1>
+              <div className="flex items-start justify-between gap-4">
+                <h1 className="text-lg font-semibold leading-snug text-neutral-900 dark:text-white break-words min-w-0">{e.title}</h1>
+                <span className="shrink-0 w-12 rounded-lg bg-[#a2509f] py-1.5 text-center text-white leading-tight">
+                  <span className="block text-[10px] uppercase">{new Date(e.startTime).toLocaleString(undefined, { month: "short" })}</span>
+                  <b className="block text-base">{new Date(e.startTime).getDate()}</b>
+                </span>
+              </div>
 
               <div className="flex items-center gap-3">
                 {organizer.data?.picture ? (
@@ -434,19 +460,11 @@ const DetailBody = ({
               </div>
             )}
 
-            <section aria-labelledby="about-title" className="space-y-2">
-              <h3 id="about-title" className="text-base font-semibold text-neutral-900 dark:text-white">
-                About this event
-              </h3>
-              <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300 whitespace-pre-line break-words">
-                {e.description}
-              </p>
-            </section>
-
             <section className="space-y-4">
               <div className="flex gap-6 overflow-x-auto border-b border-neutral-200 dark:border-neutral-800" role="group" aria-label="Event sections">
                 {(
                   [
+                    "details",
                     "discussion",
                     "updates",
                     "materials",
@@ -471,6 +489,7 @@ const DetailBody = ({
                   </button>
                 ))}
               </div>
+              {panel === "details" && <p className="text-sm leading-7 text-neutral-600 dark:text-neutral-300 whitespace-pre-line break-words">{e.description}</p>}
               {panel === "discussion" && <EventDiscussion eventId={e.id} />}
               {panel === "updates" && <UpdatesSection event={e} />}
               {panel === "materials" && <Materials event={e} />}
@@ -603,10 +622,6 @@ export const EventDetailPage = () => {
 
   return (
     <div ref={top} className="max-w-[1200px] mx-auto space-y-5 pb-10 px-1">
-      <GhostButton className="h-9 px-3 rounded-md" onClick={back}>
-        <ArrowLeft className="w-4 h-4" /> All events
-      </GhostButton>
-
       {query.isLoading && (
         <div className="flex flex-col gap-4 motion-safe:animate-pulse" aria-busy="true">
           <div className="h-56 sm:h-80 rounded-xl bg-neutral-200/70 dark:bg-white/10" />

@@ -99,16 +99,18 @@ const Field = ({
 );
 
 const FormBody = ({
+  initialMode,
   event,
   onClose,
   onSaved,
 }: {
+  initialMode?: EventFormValues["mode"];
   event?: EventItem;
   onClose: () => void;
   onSaved: (event: EventItem) => void;
 }) => {
   const isEdit = !!event;
-  const [v, setV] = useState<EventFormValues>(() => (event ? valuesFrom(event) : emptyValues()));
+  const [v, setV] = useState<EventFormValues>(() => (event ? valuesFrom(event) : { ...emptyValues(), mode: initialMode ?? "physical" }));
   const [errors, setErrors] = useState<Errors>({});
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -420,8 +422,41 @@ export const EventFormModal = ({
   event?: EventItem;
   onClose: () => void;
   onSaved: (event: EventItem) => void;
-}) => (
-  <ModalShell open={open} onClose={onClose} className="max-w-2xl" zIndex="z-[60]">
-    {open && <FormBody key={event?.id ?? "new"} event={event} onClose={onClose} onSaved={onSaved} />}
-  </ModalShell>
-);
+}) => {
+  const [mode, setMode] = useState<EventFormValues["mode"] | null>(null);
+  useEffect(() => {
+    if (!open) setMode(null);
+  }, [open]);
+  const choosing = !event && !mode;
+  const dot = (on: boolean) => <span className={cn("inline-block w-5 h-5 mr-3 align-middle rounded-full border", on ? "border-[#d16bcc] bg-[#a2509f]" : "border-neutral-500")} />;
+
+  return (
+    <ModalShell drawer open={open} onClose={onClose} className="max-w-2xl" zIndex="z-[60]">
+      {open && choosing && (
+        <div className="p-6 sm:p-8 text-sm text-neutral-500 overflow-y-auto">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-xl font-semibold text-neutral-900 dark:text-white">Add Event</h2>
+            <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg bg-neutral-100 dark:bg-[#292929] p-2 cursor-pointer">›</button>
+          </div>
+          <p>{dot(true)}Step 1 of 2: Choose a format</p>
+          <div className="ml-8 my-4 grid sm:grid-cols-2 gap-3 border-y border-neutral-200 dark:border-white/10 py-4">
+            {(["physical", "online", "hybrid"] as const).map((m) => {
+              const { icon: Icon, label } = MODE_META[m];
+              return (
+                <button key={m} type="button" onClick={() => setMode(m)} className="flex gap-4 rounded-xl p-4 text-left cursor-pointer hover:bg-neutral-100 dark:hover:bg-white/5">
+                  <Icon className="w-6 h-6 shrink-0" />
+                  <span>
+                    <b className="block text-neutral-900 dark:text-white">{label}</b>
+                    <span className="text-xs">{m === "physical" ? "Meet at a place on campus." : m === "online" ? "Share a meeting link." : "A venue and a meeting link."}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p>{dot(false)}Step 2 of 2: Event details</p>
+        </div>
+      )}
+      {open && !choosing && <FormBody key={event?.id ?? "new"} initialMode={mode ?? undefined} event={event} onClose={onClose} onSaved={onSaved} />}
+    </ModalShell>
+  );
+};
