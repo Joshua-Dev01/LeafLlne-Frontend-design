@@ -1,25 +1,6 @@
 export type Author = { id: string; name: string; picture: string | null };
 
-export type Post = {
-  id: string;
-  author: Author;
-  text: string;
-  category: string;
-  image: string | null;
-  likeCount: number;
-  commentCount: number;
-  liked: boolean;
-  saved: boolean;
-  mine: boolean;
-  solvedCommentId: string | null;
-  edited: boolean;
-  createdAt: string;
-};
 
-export type PostComment = { id: string; parentId: string | null; text: string; author: Author; mine: boolean };
-export type FeedPage = { posts: Post[]; next: number | null };
-export type TrendingTag = { tag: string; count: number };
-export type NewPost = { text: string; category: string; image: File | null };
 
 export type MemberRole = "owner" | "admin" | "member";
 export type MemberAction = "promote" | "demote" | "remove";
@@ -30,6 +11,9 @@ export type Space = {
   id: string;
   name: string;
   me: string;
+  picture: string | null;
+  description: string;
+  isPrivate: boolean;
   isAdmin: boolean;
   isOwner: boolean;
   inviteCode: string | null;
@@ -39,8 +23,8 @@ export type Space = {
 };
 
 export type SpaceList = {
-  mine: { id: string; name: string }[];
-  discover: { id: string; name: string; members: number }[];
+  mine: { id: string; name: string; picture: string | null }[];
+  discover: { id: string; name: string; picture: string | null; members: number }[];
 };
 
 export type Message = {

@@ -1,3 +1,4 @@
+import axiosInstance from "../../../../services/apis";
 import { apiDelete, apiGet, apiPost } from "../../../../services/apiCall";
 import type { MemberAction, Message, Space, SpaceList } from "../types/communityTypes";
 
@@ -19,3 +20,7 @@ export const getMessagesApi = (spaceId: string, channelId: string) =>
 export const sendMessageApi = (spaceId: string, channelId: string, text: string, replyTo?: string) =>
   apiPost(messages(spaceId, channelId), { text, replyTo });
 export const deleteMessageApi = (spaceId: string, messageId: string) => apiDelete(`${BASE}/${spaceId}/messages/${messageId}`);
+
+export const updateSpaceApi = (id: string, body: FormData) =>
+  axiosInstance.patch(`${BASE}/${id}`, body, { headers: { "Content-Type": "multipart/form-data" } });
+export const deleteSpaceApi = (id: string) => apiDelete(`${BASE}/${id}`);
