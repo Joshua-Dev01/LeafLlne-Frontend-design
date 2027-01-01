@@ -29,7 +29,7 @@ export const CommunityHome = () => {
       <SideNav view={view} circles={list.data?.mine ?? []} onFeed={() => setParams({})} onOpen={open} />
       <main className="min-w-0">
       {!view ? (
-        <CommunityPage circles={list.data?.mine.length ?? 0} />
+        <CommunityPage />
       ) : view === "explore" ? (
         <ExploreSpaces list={list.data} open={open} />
       ) : !s || !channel ? (

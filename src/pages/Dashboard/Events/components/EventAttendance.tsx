@@ -8,6 +8,14 @@ import axiosInstance from "../../../../services/apis";
 import { apiDelete, apiGet, apiPost } from "../../../../services/apiCall";
 import { GhostButton, PrimaryButton } from "../../Library/components/LibraryBits";
 import { cn } from "../../../../lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../../../../components/ui/dialog";
 import type { EventItem } from "../types/eventTypes";
 import { card, fail } from "./eventShared";
 
@@ -44,7 +52,7 @@ const downloadCertificate = (name: string, event: EventItem) => {
   a.click();
 };
 
-/** Sidebar card: my QR ticket, the host's scan confirmation, and the certificate. */
+/** Action-row items: my QR ticket, the host's scan confirmation, and the certificate. */
 export const CheckInCard = ({ event }: { event: EventItem }) => {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -72,33 +80,42 @@ export const CheckInCard = ({ event }: { event: EventItem }) => {
   const host = event.viewer.isHost;
   if (!data || !(host || data.ticket || data.checkedIn)) return null;
 
+  const sm = "h-8 px-3 gap-1.5 rounded-full text-xs";
+
   return (
-    <div className={cn(card, "p-4 space-y-3")}>
-      <p className="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white">
-        <QrCode className="w-4 h-4" /> Check-in
-      </p>
+    <>
       {host && scanned && (
-        <PrimaryButton className="w-full rounded-md" disabled={check.isPending} onClick={() => check.mutate()}>
+        <PrimaryButton className={cn(sm, "rounded-full")} disabled={check.isPending} onClick={() => check.mutate()}>
           Check in this attendee
         </PrimaryButton>
       )}
-      {host && <p className="text-sm text-neutral-500">{data.total ?? 0} checked in. Scan an attendee’s ticket with your phone camera.</p>}
       {data.checkedIn ? (
-        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">You’re checked in.</p>
+        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">You’re checked in</span>
       ) : (
         qr && event.status !== "ended" && (
-          <>
-            <img src={qr} alt="Your ticket QR code" className="w-44 h-44 mx-auto rounded-md bg-white p-1" />
-            <p className="text-xs text-center text-neutral-500">Show this to a host at the door.</p>
-          </>
+          <Dialog>
+            <DialogTrigger asChild>
+              <GhostButton className={sm}>
+                <QrCode className="w-3.5 h-3.5" /> Check in
+              </GhostButton>
+            </DialogTrigger>
+            <DialogContent className="max-w-xs bg-white text-neutral-900">
+              <DialogHeader>
+                <DialogTitle>Your ticket</DialogTitle>
+                <DialogDescription>Show this to a host at the door.</DialogDescription>
+              </DialogHeader>
+              <img src={qr} alt="Your ticket QR code" className="w-full rounded-md" />
+            </DialogContent>
+          </Dialog>
         )
       )}
       {data.certificate && (
-        <GhostButton className="w-full" onClick={() => downloadCertificate(data.name, event)}>
-          <Award className="w-4 h-4" /> Download certificate
+        <GhostButton className={sm} onClick={() => downloadCertificate(data.name, event)}>
+          <Award className="w-3.5 h-3.5" /> Certificate
         </GhostButton>
       )}
-    </div>
+      {host && <span className="text-xs text-neutral-500">{data.total ?? 0} checked in</span>}
+    </>
   );
 };
 

@@ -5,6 +5,7 @@ import {
   Bookmark,
   CalendarDays,
   Check,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
@@ -20,6 +21,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../../../../lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../../../components/ui/dropdown-menu";
 import {
   EmptyBlock,
   GhostButton,
@@ -46,9 +55,9 @@ import { MODE_META, initialsOf, placeLabel, scheduleLabel } from "../utils/event
 import { CapacityMeter, CategoryChip, EventCover, InfoRow, StatusChip } from "./EventBits";
 import { EventFormModal } from "./EventFormModal";
 import { EventDiscussion } from "./EventDiscussion";
-import { Attendees, CoHosts } from "./EventPeople";
-import { Materials, Ratings } from "./EventExtras";
-import { CheckInCard, PhotoRecap } from "./EventAttendance";
+import { Attendees } from "./EventPeople";
+import { Ratings } from "./EventExtras";
+import { CheckInCard } from "./EventAttendance";
 
 /* ── Updates from the hosts ── */
 const UpdatesSection = ({ event }: { event: EventItem }) => {
@@ -185,58 +194,51 @@ const ShareAndCalendar = ({ event }: { event: EventItem }) => {
     }
   };
 
-  const chip =
-    "h-9 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer " +
-    "border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-200 " +
-    "hover:border-violet-300 dark:hover:border-[#9d4edd]/60 hover:text-[#4b0082] dark:hover:text-[#d9b8ff] transition-colors";
-
   return (
-    <div className="space-y-4">
-      {!closed && (
-        <div>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">Add to calendar</p>
-          <div className="flex flex-wrap gap-2">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <GhostButton className="w-full">
+          <Share2 className="w-4 h-4" /> Share and save <ChevronDown className="w-4 h-4" />
+        </GhostButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56 bg-white dark:bg-[#111111]">
+        {!closed && (
+          <>
+            <DropdownMenuLabel>Add to calendar</DropdownMenuLabel>
             {share.data?.calendar.google && (
-              <a className={chip} href={share.data.calendar.google} target="_blank" rel="noreferrer">
-                Google
-              </a>
+              <DropdownMenuItem asChild>
+                <a href={share.data.calendar.google} target="_blank" rel="noreferrer">Google</a>
+              </DropdownMenuItem>
             )}
             {share.data?.calendar.outlook && (
-              <a className={chip} href={share.data.calendar.outlook} target="_blank" rel="noreferrer">
-                Outlook
-              </a>
+              <DropdownMenuItem asChild>
+                <a href={share.data.calendar.outlook} target="_blank" rel="noreferrer">Outlook</a>
+              </DropdownMenuItem>
             )}
-            <a className={chip} href={calendarFileUrl(event.id)} download>
-              <Download className="w-3.5 h-3.5" /> Apple (.ics)
-            </a>
-          </div>
-        </div>
-      )}
-      <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-2">Share</p>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={chip} onClick={copy}>
-            <Copy className="w-3.5 h-3.5" /> Copy link
-          </button>
-          <a
-            className={chip}
-            target="_blank"
-            rel="noreferrer"
-            href={`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`}
-          >
+            <DropdownMenuItem asChild>
+              <a href={calendarFileUrl(event.id)} download>
+                <Download className="w-4 h-4" /> Apple (.ics)
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuLabel>Share</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={copy}>
+          <Copy className="w-4 h-4" /> Copy link
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${text} ${link}`)}`}>
             WhatsApp
           </a>
-          <a
-            className={chip}
-            target="_blank"
-            rel="noreferrer"
-            href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`}
-          >
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a target="_blank" rel="noreferrer" href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`}>
             Telegram
           </a>
-        </div>
-      </div>
-    </div>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
 
@@ -383,7 +385,7 @@ const DetailBody = ({
   const organizer = useOrganizer(e.createdBy, true);
   const follow = useToggleFollow(e.createdBy);
 
-  const [panel, setPanel] = useState<"details" | "discussion" | "updates" | "people" | "materials" | "ratings" | "photos">("details");
+  const [panel, setPanel] = useState<"details" | "discussion" | "updates" | "people" | "ratings">("details");
   const closed = e.status === "ended" || e.status === "cancelled";
   const ModeIcon = MODE_META[e.mode].icon;
   const busy = going.isPending || interest.isPending;
@@ -467,10 +469,8 @@ const DetailBody = ({
                     "details",
                     "discussion",
                     "updates",
-                    "materials",
-                    "photos",
+                    "people",
                     ...(e.status === "ended" ? (["ratings"] as const) : []),
-                    ...(e.viewer.isHost ? (["people"] as const) : []),
                   ] as const
                 ).map((k) => (
                   <button
@@ -485,120 +485,114 @@ const DetailBody = ({
                         : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white",
                     )}
                   >
-                    {k === "people" ? "Attendees" : k[0].toUpperCase() + k.slice(1)}
+                    {k[0].toUpperCase() + k.slice(1)}
                   </button>
                 ))}
               </div>
-              {panel === "details" && <p className="text-sm leading-7 text-neutral-600 dark:text-neutral-300 whitespace-pre-line break-words">{e.description}</p>}
+              {panel === "details" && (
+                <div className="space-y-5">
+                  <div className="space-y-4">
+                    <InfoRow icon={<CalendarDays className="w-4 h-4" />} title="When">
+                      {scheduleLabel(e)}
+                    </InfoRow>
+                    <InfoRow icon={<MapPin className="w-4 h-4" />} title="Where">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ModeIcon className="w-3.5 h-3.5 text-neutral-400" />
+                        {placeLabel(e)}
+                      </span>
+                      {e.onlineLink && !closed && (
+                        <a
+                          href={e.onlineLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#4b0082] dark:text-[#d9b8ff] hover:underline"
+                        >
+                          Open meeting link <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </InfoRow>
+                    <InfoRow icon={<Users className="w-4 h-4" />} title="Who’s going">
+                      <CapacityMeter event={e} className="mt-1 w-full min-w-[200px]" />
+                      {e.waitlistCount > 0 && (
+                        <span className="block mt-1 text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                          {e.waitlistCount} on the waitlist
+                        </span>
+                      )}
+                      {e.interestedCount > 0 && (
+                        <span className="block mt-1 text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                          {e.interestedCount} interested
+                        </span>
+                      )}
+                    </InfoRow>
+
+                    {/* RSVP */}
+                    {closed ? (
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400 rounded-lg bg-neutral-100 dark:bg-white/5 px-3 py-2.5">
+                        {e.status === "cancelled"
+                          ? "RSVPs are closed because this event was cancelled."
+                          : "This event has ended."}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {e.viewer.isGoing ? (
+                          <>
+                            <div className="flex items-center gap-2 rounded-lg px-3 h-10 text-sm font-medium bg-violet-50 text-[#4b0082] dark:bg-[#9d4edd]/15 dark:text-[#d9b8ff]">
+                              <Check className="w-4 h-4" /> You’re going
+                            </div>
+                            <GhostButton className="w-full" disabled={busy} onClick={() => going.mutate(e.id)}>
+                              {going.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                              Cancel RSVP
+                            </GhostButton>
+                          </>
+                        ) : e.viewer.isWaitlisted ? (
+                          <>
+                            <div className="rounded-lg px-3 py-2.5 text-sm font-medium bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                              You’re number {e.viewer.waitlistPosition} on the waitlist. We’ll notify you if a spot opens.
+                            </div>
+                            <GhostButton className="w-full" disabled={busy} onClick={() => going.mutate(e.id)}>
+                              {going.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                              Leave waitlist
+                            </GhostButton>
+                          </>
+                        ) : (
+                          <PrimaryButton className="w-full" disabled={busy} onClick={() => going.mutate(e.id)}>
+                            {going.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                            {e.isFull ? "Join waitlist" : "I’m going"}
+                          </PrimaryButton>
+                        )}
+
+                        <GhostButton
+                          className="w-full"
+                          aria-pressed={e.viewer.isInterested}
+                          disabled={busy}
+                          onClick={() => interest.mutate(e.id)}
+                        >
+                          <Bookmark
+                            className={cn(
+                              "w-4 h-4",
+                              e.viewer.isInterested && "fill-[#4b0082] text-[#4b0082] dark:fill-[#d9b8ff] dark:text-[#d9b8ff]",
+                            )}
+                          />
+                          {e.viewer.isInterested ? "Interested" : "Mark as interested"}
+                        </GhostButton>
+                      </div>
+                    )}
+                  </div>
+                  {/* <p className="text-sm leading-7 text-neutral-600 dark:text-neutral-300 whitespace-pre-line break-words">{e.description}</p> */}
+                </div>
+              )}
               {panel === "discussion" && <EventDiscussion eventId={e.id} />}
               {panel === "updates" && <UpdatesSection event={e} />}
-              {panel === "materials" && <Materials event={e} />}
               {panel === "ratings" && e.status === "ended" && <Ratings eventId={e.id} />}
-              {panel === "photos" && <PhotoRecap eventId={e.id} />}
-              {panel === "people" && e.viewer.isHost && <Attendees event={e} />}
+              {panel === "people" && <Attendees event={e} />}
             </section>
           </div>
 
           {/* Sidebar */}
           <aside className="space-y-4 lg:sticky lg:top-4 self-start">
-            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-4">
-              <InfoRow icon={<CalendarDays className="w-4 h-4" />} title="When">
-                {scheduleLabel(e)}
-              </InfoRow>
-              <InfoRow icon={<MapPin className="w-4 h-4" />} title="Where">
-                <span className="inline-flex items-center gap-1.5">
-                  <ModeIcon className="w-3.5 h-3.5 text-neutral-400" />
-                  {placeLabel(e)}
-                </span>
-                {e.onlineLink && !closed && (
-                  <a
-                    href={e.onlineLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#4b0082] dark:text-[#d9b8ff] hover:underline"
-                  >
-                    Open meeting link <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </InfoRow>
-              <InfoRow icon={<Users className="w-4 h-4" />} title="Who’s going">
-                <CapacityMeter event={e} className="mt-1 w-full min-w-[200px]" />
-                {e.waitlistCount > 0 && (
-                  <span className="block mt-1 text-xs font-normal text-neutral-500 dark:text-neutral-400">
-                    {e.waitlistCount} on the waitlist
-                  </span>
-                )}
-                {e.interestedCount > 0 && (
-                  <span className="block mt-1 text-xs font-normal text-neutral-500 dark:text-neutral-400">
-                    {e.interestedCount} interested
-                  </span>
-                )}
-              </InfoRow>
-
-              {/* RSVP */}
-              {closed ? (
-                <p className="text-sm text-neutral-500 dark:text-neutral-400 rounded-lg bg-neutral-100 dark:bg-white/5 px-3 py-2.5">
-                  {e.status === "cancelled"
-                    ? "RSVPs are closed because this event was cancelled."
-                    : "This event has ended."}
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {e.viewer.isGoing ? (
-                    <>
-                      <div className="flex items-center gap-2 rounded-lg px-3 h-10 text-sm font-medium bg-violet-50 text-[#4b0082] dark:bg-[#9d4edd]/15 dark:text-[#d9b8ff]">
-                        <Check className="w-4 h-4" /> You’re going
-                      </div>
-                      <GhostButton className="w-full" disabled={busy} onClick={() => going.mutate(e.id)}>
-                        {going.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                        Cancel RSVP
-                      </GhostButton>
-                    </>
-                  ) : e.viewer.isWaitlisted ? (
-                    <>
-                      <div className="rounded-lg px-3 py-2.5 text-sm font-medium bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-                        You’re number {e.viewer.waitlistPosition} on the waitlist. We’ll notify you if a spot opens.
-                      </div>
-                      <GhostButton className="w-full" disabled={busy} onClick={() => going.mutate(e.id)}>
-                        {going.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                        Leave waitlist
-                      </GhostButton>
-                    </>
-                  ) : (
-                    <PrimaryButton className="w-full" disabled={busy} onClick={() => going.mutate(e.id)}>
-                      {going.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                      {e.isFull ? "Join waitlist" : "I’m going"}
-                    </PrimaryButton>
-                  )}
-
-                  <GhostButton
-                    className="w-full"
-                    aria-pressed={e.viewer.isInterested}
-                    disabled={busy}
-                    onClick={() => interest.mutate(e.id)}
-                  >
-                    <Bookmark
-                      className={cn(
-                        "w-4 h-4",
-                        e.viewer.isInterested && "fill-[#4b0082] text-[#4b0082] dark:fill-[#d9b8ff] dark:text-[#d9b8ff]",
-                      )}
-                    />
-                    {e.viewer.isInterested ? "Interested" : "Mark as interested"}
-                  </GhostButton>
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-white mb-3">
-                <Share2 className="w-4 h-4" /> Share and save
-              </p>
-              <ShareAndCalendar event={e} />
-            </div>
+            <ShareAndCalendar event={e} />
 
             <CheckInCard event={e} />
-
-            <CoHosts event={e} />
 
             {e.viewer.isHost && <HostTools event={e} onEdit={onEdit} onDeleted={onDeleted} />}
           </aside>
